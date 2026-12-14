@@ -1,0 +1,46 @@
+# Produção: PostgreSQL + aplicação + Caddy (HTTPS automático via Let's Encrypt).
+# Uso: cp .env.example .env  (preencha)  &&  docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ponto
+      POSTGRES_USER: ponto
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ponto -d ponto"]
+      interval: 10s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ponto:${POSTGRES_PASSWORD}@db:5432/ponto
+      TRUST_PROXY: "1"
+      COOKIE_SECURE: "true"
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - appdata:/app/server/data       # evidências, documentos e logotipos (criptografados)
+      - backups:/app/server/backups    # backups automáticos do banco (pg_dump)
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [app]
+
+volumes:
+  pgdata:
+  appdata:
+  backups:
+  caddydata:
