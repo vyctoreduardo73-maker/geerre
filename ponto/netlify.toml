@@ -12,12 +12,7 @@
   # Pacotes com arquivos lidos do disco ou dependências opcionais nativas
   external_node_modules = ["pg", "pdfkit", "exceljs"]
 
-# API -> função (deve vir antes da regra do SPA)
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
-  status = 200
-  force = true
+# /api/* é atendido pela função "api" (config.path em server/netlify/functions/api.mjs)
 
 # SPA: demais rotas abrem o index.html
 [[redirects]]
