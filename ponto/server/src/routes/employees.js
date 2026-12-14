@@ -4,11 +4,11 @@ import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { one, many, q, tx } from '../db.js';
 import { requireRole, requireCompany, employeeScope, assertEmployeeAccess, isAdmin } from '../middleware/auth.js';
-import { parse, bad, notFound } from '../lib/http.js';
+import { parse, bad, notFound, HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { hashPassword } from '../lib/crypto.js';
 import { tempPassword } from './admin.js';
-import { readFile } from '../lib/storage.js';
+import { readFile, deleteFile } from '../lib/storage.js';
 import { computeTimesheets, loadCompany, hourBank } from '../lib/timesheet.js';
 import { zoned, addDays } from '../lib/time.js';
 
@@ -188,6 +188,27 @@ r.put('/:id', ...admin, async (req, res) => {
     if (e.code === '23505') throw bad('CPF ou matrícula já cadastrados nesta empresa.', 'DUPLICATE');
     throw e;
   }
+});
+
+// ---------------------------------------------------------------- Exclusão
+// Só exclui de vez quem não tem registros de ponto (que são imutáveis e devem ser guardados
+// por 5 anos — Portaria MTP 671/2021). Quem já registrou ponto deve ser desligado (inativado).
+r.delete('/:id', ...admin, async (req, res) => {
+  const emp = await one('SELECT * FROM employees WHERE id=$1 AND company_id=$2', [req.params.id, req.companyId]);
+  if (!emp) throw notFound();
+  if (req.user.employee_id === emp.id) throw bad('Você não pode excluir o seu próprio cadastro.', 'SELF_DELETE');
+  const { n } = await one('SELECT count(*)::int AS n FROM punches WHERE employee_id=$1', [emp.id]);
+  if (n > 0) {
+    throw new HttpError(409, `${emp.full_name} já tem ${n} registro(s) de ponto. Pela lei, esses registros precisam ser guardados por 5 anos, então o cadastro não pode ser apagado. Use "Desligar": o acesso é bloqueado na hora e a biometria é apagada automaticamente em 30 dias.`, 'HAS_PUNCHES', { punches: n });
+  }
+  const files = [emp.photo_path, ...(await many('SELECT file_path FROM documents WHERE employee_id=$1', [emp.id])).map((d) => d.file_path)].filter(Boolean);
+  await tx(async (c) => {
+    await c.query('DELETE FROM users WHERE employee_id=$1', [emp.id]);
+    await c.query('DELETE FROM employees WHERE id=$1', [emp.id]);
+    await audit(req, { action: 'delete', entity: 'employee', entityId: emp.id, before: emp }, c);
+  });
+  for (const f of files) await deleteFile(f).catch(() => {});
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- Importação por planilha

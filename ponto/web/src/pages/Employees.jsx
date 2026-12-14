@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Upload, Download, Search, ScanFace, Pencil, History, KeyRound, QrCode, Printer, RefreshCw, Copy } from 'lucide-react';
+import { Plus, Upload, Download, Search, ScanFace, Pencil, History, KeyRound, QrCode, Printer, RefreshCw, Copy, Trash2 } from 'lucide-react';
 import { api, download, qs } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { PageHead, useLoad, Loading, Alert, Modal, Field, useAction, Badge, Empty, Tabs } from '../components/ui.jsx';
@@ -93,6 +93,24 @@ function EmployeeForm({ emp, onClose, onDone }) {
       .then(([departments, branches, schedules, employees, locations]) => setOpts({ departments, branches, schedules, employees, locations }));
   }, []);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const remove = async () => {
+    if (!confirm(`Excluir ${emp.full_name}? Esta ação não pode ser desfeita.`)) return;
+    try {
+      await run(async () => {
+        try { return await api(`/employees/${emp.id}`, { method: 'DELETE' }); } catch (e) { if (e.code === 'HAS_PUNCHES') return e; throw e; }
+      }).then(async (r) => {
+        if (r?.code === 'HAS_PUNCHES') {
+          if (!emp.active) { alert(r.message + '\n\nEste funcionário já está desligado.'); return; }
+          if (confirm(`${r.message}\n\nDesligar ${emp.full_name} agora?`)) {
+            await run(() => api(`/employees/${emp.id}`, { method: 'PUT', body: { active: false } }), 'Funcionário desligado.');
+            onDone(); onClose();
+          }
+          return;
+        }
+        onDone(); onClose();
+      });
+    } catch { /* erro já exibido */ }
+  };
   const save = () => {
     const body = { ...f, cpf: f.cpf.replace(/\D/g, ''), hour_bank_initial_min: Number(f.hour_bank_initial_min) || 0 };
     for (const k of ['department_id', 'branch_id', 'schedule_id', 'manager_id', 'admission_date', 'email', 'phone', 'position']) if (!body[k]) body[k] = null;
@@ -107,7 +125,7 @@ function EmployeeForm({ emp, onClose, onDone }) {
     </Modal>;
   }
   return (
-    <Modal title={isNew ? 'Novo funcionário' : `Editar — ${emp.full_name}`} wide onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn btn-primary" disabled={busy} onClick={save}>Salvar</button></>}>
+    <Modal title={isNew ? 'Novo funcionário' : `Editar — ${emp.full_name}`} wide onClose={onClose} footer={<>{!isNew && <button className="btn btn-danger" style={{ marginRight: 'auto' }} disabled={busy} onClick={remove}><Trash2 /> Excluir</button>}<button className="btn" onClick={onClose}>Cancelar</button><button className="btn btn-primary" disabled={busy} onClick={save}>Salvar</button></>}>
       {!opts ? <Loading /> : (
         <div className="form-grid">
           <Field label="Nome completo *" className="full"><input className="input" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></Field>

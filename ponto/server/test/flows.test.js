@@ -413,3 +413,20 @@ test('autocadastro pelo QR Code da empresa: cria funcionário com escala e local
   const maria = await login('maria@x.com', 'Senha1234');
   assert.equal((await maria.get('/api/admin/invite')).status, 403);
 });
+
+test('excluir funcionário: sem pontos é apagado; com pontos é recusado (deve ser desligado)', async () => {
+  const rh = await login('rh@horizonte.com.br');
+  const maria = await one("SELECT id FROM employees WHERE cpf='38491726519'");
+  const comPontos = await one('SELECT employee_id AS id FROM punches LIMIT 1');
+  const funcionario = await login('funcionario@horizonte.com.br');
+  assert.equal((await funcionario.delete(`/api/employees/${maria.id}`).set(H)).status, 403);
+  const recusa = await rh.delete(`/api/employees/${comPontos.id}`).set(H);
+  assert.equal(recusa.status, 409);
+  assert.equal(recusa.body.code, 'HAS_PUNCHES');
+  assert.ok(await one('SELECT 1 FROM employees WHERE id=$1', [comPontos.id]));
+  const ok = await rh.delete(`/api/employees/${maria.id}`).set(H);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(await one('SELECT 1 FROM employees WHERE id=$1', [maria.id]), null);
+  assert.equal(await one("SELECT 1 FROM users WHERE email='maria@x.com'"), null);
+  assert.ok(await one("SELECT 1 FROM audit_logs WHERE action='delete' AND entity='employee' AND entity_id=$1", [maria.id]));
+});
