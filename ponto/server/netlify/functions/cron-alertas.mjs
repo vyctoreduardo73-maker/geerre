@@ -1,4 +1,5 @@
 // Função agendada: Alertas de jornada a cada 5 minutos
+import '../../src/platform-netlify.js';
 import { withDb } from '../../src/db.js';
 import { ensureSuperadmin } from '../../src/bootstrap.js';
 import { journeyAlerts } from '../../src/jobs/scheduler.js';

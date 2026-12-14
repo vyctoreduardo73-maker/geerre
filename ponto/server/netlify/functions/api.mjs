@@ -1,5 +1,6 @@
 // Netlify Functions: toda a API (/api/*) roda no app Express via serverless-http.
 // O redirecionamento /api/* -> /.netlify/functions/api/:splat está no netlify.toml.
+import '../../src/platform-netlify.js';
 import serverless from 'serverless-http';
 import { createApp } from '../../src/app.js';
 
