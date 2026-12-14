@@ -8,11 +8,11 @@ const env = process.env;
 const isProd = env.NODE_ENV === 'production';
 
 function key(name) {
-  const v = env[name];
-  if (v && /^[0-9a-f]{64}$/i.test(v)) return Buffer.from(v, 'hex');
-  // Também aceita 32 bytes em base64 (ex.: valor gerado automaticamente pelo Render)
-  if (v && /^[A-Za-z0-9+/_-]{43}=?$/.test(v)) { const b = Buffer.from(v.replace(/-/g, '+').replace(/_/g, '/'), 'base64'); if (b.length === 32) return b; }
-  if (isProd) throw new Error(`${name} deve ser definido (64 caracteres hex ou 32 bytes em base64) em produção`);
+  const v = (env[name] || '').trim();
+  if (/^[0-9a-f]{64}$/i.test(v)) return Buffer.from(v, 'hex');
+  // Qualquer outro valor aleatório longo (ex.: gerado pelo Render) vira uma chave de 256 bits via SHA-256
+  if (v.length >= 32) return crypto.createHash('sha256').update(v).digest();
+  if (isProd) throw new Error(`${name} deve ser definido em produção (64 caracteres hex ou valor aleatório com 32+ caracteres)`);
   // Desenvolvimento/testes: chave derivada determinística (NUNCA usar em produção)
   return crypto.createHash('sha256').update(`dev-${name}`).digest();
 }
