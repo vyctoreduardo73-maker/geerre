@@ -13,7 +13,7 @@ import { sha256 } from '../lib/crypto.js';
 import { PUNCH_LABELS } from '../lib/journey.js';
 
 const r = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8_000_000 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: Number(process.env.MAX_UPLOAD_BYTES || 8_000_000) } });
 
 export const CATEGORY_LABELS = {
   missing_entry: 'Esqueceu de registrar entrada', missing_exit: 'Esqueceu de registrar saída', missing_break: 'Esqueceu de registrar intervalo',
