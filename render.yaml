@@ -1,0 +1,47 @@
+# Blueprint do Render para o sistema de ponto (pasta ponto/).
+# Render > New > Blueprint > escolha este repositório. Preencha DATABASE_URL e SUPERADMIN_* quando pedido.
+services:
+  - type: web
+    name: ponto-seguro
+    runtime: node
+    plan: free
+    region: virginia            # mesma região (us-east-1) do projeto Supabase
+    rootDir: ponto
+    buildCommand: cd web && npm ci --include=dev && npm run build && cd ../server && npm ci --omit=dev
+    startCommand: cd server && node src/index.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Supabase > Connect > "Session pooler" (porta 5432), com a senha do banco no lugar de [YOUR-PASSWORD]
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SCHEMA
+        value: ponto
+      - key: DB_SSL
+        value: no-verify
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: STORAGE_DRIVER
+        value: db
+      - key: BACKUP_ENABLED
+        value: "false"          # o Supabase já faz backup diário do banco
+      - key: TRUST_PROXY
+        value: "1"
+      - key: RATE_LIMIT_PER_MIN
+        value: "1500"
+      - key: ENFORCE_ADMIN_2FA
+        value: "true"
+      # Chaves de criptografia geradas automaticamente pelo Render. Copie-as para um local seguro:
+      # se forem perdidas, biometria, evidências e 2FA ficam ilegíveis.
+      - key: BIOMETRIC_KEY
+        generateValue: true
+      - key: APP_KEY
+        generateValue: true
+      - key: SUPERADMIN_EMAIL
+        sync: false
+      - key: SUPERADMIN_PASSWORD
+        sync: false

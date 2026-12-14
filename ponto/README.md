@@ -102,6 +102,23 @@ Depois, cadastre as empresas em *Empresas*.
 - **Chaves:** guarde `BIOMETRIC_KEY` e `APP_KEY` em um cofre. Sem elas, os templates faciais, as evidências e os segredos 2FA ficam ilegíveis. A aplicação não inicia em produção sem essas chaves.
 - Dados de demonstração são bloqueados em produção (`ALLOW_DEMO=true` para forçar).
 
+### Opção sem servidor próprio: Render + Supabase
+
+O banco fica no Supabase (schema `ponto`, isolado das demais tabelas do projeto) e a aplicação no Render. O arquivo `render.yaml`, na raiz do repositório, já traz toda a configuração.
+
+1. No Supabase, abra o projeto, clique em **Connect** e copie a URI do **Session pooler** (porta 5432). Troque `[YOUR-PASSWORD]` pela senha do banco.
+2. No Render (https://render.com), escolha **New › Blueprint**, conecte o GitHub e selecione este repositório e a branch.
+3. Quando pedido, preencha `DATABASE_URL` (a URI do passo 1), `SUPERADMIN_EMAIL` e `SUPERADMIN_PASSWORD` (mínimo de 10 caracteres, com maiúscula, minúscula e número).
+4. Clique em **Apply**. Em alguns minutos o sistema fica disponível em `https://ponto-seguro.onrender.com` (ou no nome que o Render atribuir), já com HTTPS.
+5. Entre com o administrador geral. O sistema pede a troca de senha e a configuração do 2FA.
+6. **Guarde as chaves** `BIOMETRIC_KEY` e `APP_KEY` geradas pelo Render (Environment) em um local seguro.
+
+Variáveis específicas desse modo: `DB_SCHEMA=ponto`, `DB_SSL=no-verify` (conexão criptografada com o pooler do Supabase), `STORAGE_DRIVER=db` (arquivos criptografados guardados no banco, porque o Render gratuito não tem disco persistente) e `BACKUP_ENABLED=false` (o Supabase já faz backup).
+
+Limites do plano gratuito:
+- O Render "adormece" o serviço após 15 minutos sem acesso. O primeiro acesso seguinte leva cerca de 1 minuto, e os alertas automáticos não rodam enquanto ele dorme. Para uso real, o plano pago mais simples elimina isso.
+- O banco gratuito do Supabase tem 500 MB, compartilhados com os outros sistemas do projeto. As fotos de evidência (cerca de 20 KB cada) ocupam a maior parte. Ajuste a retenção de evidências em *Configurações* conforme o número de funcionários.
+
 ## Usuários de demonstração
 
 Criados por `npm run seed -- --demo` (empresa "Construtora Horizonte Ltda", 10 funcionários, 3 locais, 5 escalas e 30 dias de histórico):
@@ -171,7 +188,7 @@ Por transparência:
 - O reconhecimento facial depende da iluminação e da qualidade da câmera. O limiar de similaridade é configurável por empresa.
 - O mapa usa tiles e geocodificação do OpenStreetMap/Nominatim, que têm limites de uso. Em alto volume, configure um provedor próprio.
 - O sistema calcula jornada e banco de horas, mas **não substitui validação jurídica**: confirme com o jurídico/contábil a aderência à Portaria MTP 671/2021 (REP-P) e às convenções coletivas da empresa.
-- O `Dockerfile` segue o padrão oficial, mas a construção da imagem não pôde ser validada no ambiente de desenvolvimento usado (rede restrita). A aplicação foi validada em modo produção diretamente.
+- O `Dockerfile` segue o padrão oficial, mas a construção da imagem não pôde ser validada no ambiente de desenvolvimento usado (rede restrita). A aplicação foi validada em modo produção diretamente, inclusive com a configuração do Render (schema dedicado e arquivos no banco).
 
 ## LGPD
 

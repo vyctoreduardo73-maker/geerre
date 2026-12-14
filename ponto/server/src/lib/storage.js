@@ -6,11 +6,18 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { encrypt, decrypt } from './crypto.js';
+import { q, one } from '../db.js';
+
+const inDb = () => config.storageDriver === 'db';
 
 const safe = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '');
 
 export async function saveFile(companyId, folder, buffer, ext = 'bin') {
   const rel = path.join(safe(companyId), safe(folder), `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${safe(ext)}.enc`);
+  if (inDb()) {
+    await q('INSERT INTO stored_files(path, data) VALUES ($1, $2)', [rel, encrypt(buffer, config.biometricKey)]);
+    return rel;
+  }
   const abs = path.join(config.dataDir, rel);
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await fs.writeFile(abs, encrypt(buffer, config.biometricKey), { mode: 0o600 });
@@ -18,6 +25,10 @@ export async function saveFile(companyId, folder, buffer, ext = 'bin') {
 }
 
 export async function readFile(rel) {
+  if (inDb()) {
+    const row = await one('SELECT data FROM stored_files WHERE path=$1', [rel]);
+    return row ? decrypt(row.data, config.biometricKey) : null;
+  }
   const abs = path.resolve(config.dataDir, rel);
   if (!abs.startsWith(config.dataDir)) throw new Error('Caminho inválido');
   try {
@@ -30,6 +41,7 @@ export async function readFile(rel) {
 
 export async function deleteFile(rel) {
   if (!rel) return;
+  if (inDb()) { await q('DELETE FROM stored_files WHERE path=$1', [rel]); return; }
   const abs = path.resolve(config.dataDir, rel);
   if (!abs.startsWith(config.dataDir)) return;
   await fs.rm(abs, { force: true });

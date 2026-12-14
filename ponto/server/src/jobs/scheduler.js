@@ -97,7 +97,7 @@ export function startScheduler() {
   const t2 = setInterval(safe('hourly', async () => {
     const now = new Date();
     if (now.getUTCHours() === 3) await retention();
-    if (now.getUTCHours() === config.backupHourUtc) await runBackup();
+    if (config.backupEnabled && now.getUTCHours() === config.backupHourUtc) await runBackup();
     if (now.getUTCDay() === 1 && now.getUTCHours() === 11) await hourBankAlerts();
   }), 60 * 60_000);
   setTimeout(safe('alerts', journeyAlerts), 20_000);

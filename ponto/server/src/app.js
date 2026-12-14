@@ -53,7 +53,7 @@ export function createApp() {
   app.get('/api/time', (_req, res) => res.json({ now: new Date().toISOString() }));
 
   app.use('/api', express.json({ limit: '2mb' }), cookieParser(), csrfGuard, loadSession);
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false, skip: () => process.env.NODE_ENV === 'test' }));
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MIN || 600), standardHeaders: true, legacyHeaders: false, skip: () => process.env.NODE_ENV === 'test' }));
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   app.use('/api/auth', authRoutes);

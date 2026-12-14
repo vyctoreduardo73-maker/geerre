@@ -72,13 +72,13 @@ export function actionDone(action, trace) {
   }
 }
 
-export function snapshot(video, maxW = 480) {
+export function snapshot(video, maxW = 360) {
   const scale = Math.min(1, maxW / video.videoWidth);
   const c = document.createElement('canvas');
   c.width = Math.round(video.videoWidth * scale);
   c.height = Math.round(video.videoHeight * scale);
   c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.82);
+  return c.toDataURL('image/jpeg', 0.75);
 }
 
 export function cameraErrorMessage(e) {

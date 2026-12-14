@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { one, q, many } from '../db.js';
@@ -16,6 +16,8 @@ const r = Router();
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false,
+  // Por IP + e-mail: atrás de proxies que agrupam IPs, um funcionário não bloqueia os demais
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip || '')}|${String(req.body?.email || '').toLowerCase().slice(0, 120)}`,
   message: { error: 'Muitas tentativas de login. Aguarde alguns minutos.', code: 'RATE_LIMIT' },
   skip: () => process.env.NODE_ENV === 'test',
 });
