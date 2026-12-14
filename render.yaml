@@ -28,7 +28,7 @@ services:
       - key: STORAGE_DRIVER
         value: db
       - key: BACKUP_ENABLED
-        value: "false"          # o Supabase já faz backup diário do banco
+        value: "false"          # sem disco no Render; no Supabase grátis NÃO há backup automático (ver README)
       - key: TRUST_PROXY
         value: "1"
       - key: RATE_LIMIT_PER_MIN

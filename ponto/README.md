@@ -113,10 +113,11 @@ O banco fica no Supabase (schema `ponto`, isolado das demais tabelas do projeto)
 5. Entre com o administrador geral. O sistema pede a troca de senha e a configuração do 2FA.
 6. **Guarde as chaves** `BIOMETRIC_KEY` e `APP_KEY` geradas pelo Render (Environment) em um local seguro.
 
-Variáveis específicas desse modo: `DB_SCHEMA=ponto`, `DB_SSL=no-verify` (conexão criptografada com o pooler do Supabase), `STORAGE_DRIVER=db` (arquivos criptografados guardados no banco, porque o Render gratuito não tem disco persistente) e `BACKUP_ENABLED=false` (o Supabase já faz backup).
+Variáveis específicas desse modo: `DB_SCHEMA=ponto`, `DB_SSL=no-verify` (conexão criptografada com o pooler do Supabase), `STORAGE_DRIVER=db` (arquivos criptografados guardados no banco, porque o Render gratuito não tem disco persistente) e `BACKUP_ENABLED=false` (o Render gratuito não tem disco para guardar os backups).
 
 Limites do plano gratuito:
 - O Render "adormece" o serviço após 15 minutos sem acesso. O primeiro acesso seguinte leva cerca de 1 minuto, e os alertas automáticos não rodam enquanto ele dorme. Para uso real, o plano pago mais simples elimina isso.
+- **O plano gratuito do Supabase não faz backup automático.** Para uso real, use o plano Pro do Supabase (backups diários) ou exporte o banco periodicamente: `pg_dump --schema=ponto "URI-do-session-pooler" > backup.sql`.
 - O banco gratuito do Supabase tem 500 MB, compartilhados com os outros sistemas do projeto. As fotos de evidência (cerca de 20 KB cada) ocupam a maior parte. Ajuste a retenção de evidências em *Configurações* conforme o número de funcionários.
 
 ## Usuários de demonstração
