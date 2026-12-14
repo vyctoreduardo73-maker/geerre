@@ -54,6 +54,7 @@ function traceFor(actions) {
     push({});
   }
   push({}); push({}); push({});
+  while (fr.length < 12) push({}); // duração mínima realista (> 1,2 s)
   return fr;
 }
 const PHOTO = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 1)]).toString('base64')}`;

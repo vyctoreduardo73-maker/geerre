@@ -57,6 +57,30 @@ export default function Layout() {
   const hasEmployee = !!user.employee_id;
   const groups = NAV.filter((g) => g.roles.includes(role) && (!g.needEmployee || hasEmployee));
 
+  // Funcionário: tela simples, sem menu lateral — só bater o ponto
+  if (role === 'employee') {
+    const tabs = [['/ponto', 'Ponto', ScanFace], ['/espelho', 'Registros', CalendarDays], ['/solicitacoes', 'Pedidos', FileEdit], ['/perfil', 'Perfil', UserCircle]];
+    return (
+      <div className="emp-app">
+        <header className="emp-top">
+          <div className="brand-mark"><ScanFace size={18} color="#fff" /></div>
+          <div className="emp-who"><b>{user.name.split(' ')[0]}</b><small>{me.company?.name}</small></div>
+          {!online && <span className="badge b-bad"><WifiOff />Sem internet</span>}
+          <button className="btn btn-ghost btn-icon" onClick={logout} aria-label="Sair" title="Sair"><LogOut /></button>
+        </header>
+        <main className="emp-main">
+          {user.must_change_password && loc.pathname !== '/perfil' && (
+            <div className="alert alert-warn" style={{ marginBottom: 12 }}><Lock /><div>Primeiro acesso: <NavLink to="/perfil">troque sua senha aqui</NavLink>.</div></div>
+          )}
+          <Outlet />
+        </main>
+        <nav className="emp-tabs" aria-label="Menu">
+          {tabs.map(([to, label, Icon]) => <NavLink key={to} to={to}><Icon /><span>{label}</span></NavLink>)}
+        </nav>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Menu principal">

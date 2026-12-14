@@ -39,7 +39,7 @@ export default function FaceCapture({ purpose = 'punch', onCapture, onStream, di
         await loadModels(setMsg);
         if (cancelled) return;
         setPhase('ready');
-        setMsg('Posicione o rosto dentro da moldura, com boa iluminação.');
+        setMsg('Encaixe o rosto na moldura e toque no botão.');
       } catch (e) {
         if (cancelled) return;
         onStream?.(false);
@@ -83,12 +83,12 @@ export default function FaceCapture({ purpose = 'punch', onCapture, onStream, di
       }
       if (idx < ch.actions.length) setMsg(LABELS[ch.actions[idx]]);
       else if (Math.abs(m.yaw) > 0.12) setMsg('Agora olhe de frente para a câmera');
-      if (idx >= ch.actions.length && descriptors.length >= 3 && Math.abs(m.yaw) < 0.12 && trace.length >= 8) {
+      if (idx >= ch.actions.length && descriptors.length >= 3 && Math.abs(m.yaw) < 0.12 && trace.length >= 8 && now - t0 > 1500) {
         if (!photo) photo = snapshot(video);
         stopLoop();
         setPhase('done'); setMsg('Prova de vida concluída. Validando…');
         const cleanTrace = trace.map(({ t, ear, yaw, smile, score }) => ({ t, ear, yaw, smile, score }));
-        try { await onCapture({ challenge_id: ch.id, descriptors, trace: cleanTrace, photo }); } finally { setPhase('ready'); setMsg('Posicione o rosto dentro da moldura.'); setActions([]); }
+        try { await onCapture({ challenge_id: ch.id, descriptors, trace: cleanTrace, photo }); } finally { setPhase('ready'); setMsg('Encaixe o rosto na moldura e toque no botão.'); setActions([]); }
         return;
       }
     }

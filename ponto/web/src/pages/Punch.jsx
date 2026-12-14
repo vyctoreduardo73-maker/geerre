@@ -25,7 +25,7 @@ const Check = ({ state, title, detail }) => {
 };
 
 export default function Punch() {
-  const { refresh: refreshMe } = useAuth();
+  const { refresh: refreshMe, role } = useAuth();
   const { data: st, error, loading, reload } = useLoad(() => api('/punch/status'));
   const [geo, setGeo] = useState({ readings: [], best: null, error: null });
   const [cam, setCam] = useState(null);
@@ -85,6 +85,9 @@ export default function Punch() {
   }
 
   const blocked = st.blocked;
+  if (role === 'employee') {
+    return <SimplePunch {...{ st, now, tz, result, setResult, blocked, failure, type, setType, needsQr, qr, setScanQr, scanQr, setQr, submit, online, geo, nearest, inside, setCam }} />;
+  }
   const gpsState = geo.error ? 'bad' : !geo.best ? 'wait' : geo.best.accuracy > st.max_gps_accuracy_m ? 'warn' : 'ok';
 
   return (
@@ -174,6 +177,58 @@ export default function Punch() {
       </div>
       {scanQr && <Modal title="Ler QR Code do local" onClose={() => setScanQr(false)}><QrScanner onResult={(v) => { setQr(v); setScanQr(false); }} /></Modal>}
     </>
+  );
+}
+
+/** Tela simples do funcionário: relógio, local, câmera e um botão. */
+function SimplePunch({ st, now, tz, result, setResult, blocked, failure, type, setType, needsQr, qr, setScanQr, scanQr, setQr, submit, online, geo, nearest, inside, setCam }) {
+  const timeStr = new Date(now).toLocaleTimeString('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+  const dateStr = new Date(now).toLocaleDateString('pt-BR', { timeZone: tz, weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase());
+  const where = geo.error ? { tone: 'bad', text: geo.error }
+    : !st.locations.length ? { tone: 'bad', text: 'Nenhum local liberado para você. Fale com o RH.' }
+    : !nearest ? { tone: 'wait', text: 'Buscando sua localização…' }
+    : inside ? { tone: 'ok', text: `Você está em ${nearest.name}` }
+    : { tone: 'bad', text: `Você está fora da área permitida (${Math.round(nearest.distance)} m de ${nearest.name})` };
+  return (
+    <div className="ep stack">
+      <div className="ep-clock">
+        <div className="clock">{timeStr}</div>
+        <div className="subtle">{dateStr}</div>
+      </div>
+      {result ? (
+        <div className="ep-ok" role="status">
+          <CheckCircle2 />
+          <h2>Ponto registrado!</h2>
+          <p><b>{result.type_label}</b> às <b>{result.local_time}</b></p>
+          <p className="subtle">{result.location}</p>
+          {result.suspicious && <Alert tone="warn">Registro aceito, mas enviado para revisão do gestor.</Alert>}
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button className="btn btn-primary btn-lg" onClick={() => setResult(null)}>OK</button>
+            <button className="btn btn-ghost" onClick={() => download(`/punch/${result.id}/receipt.pdf`, `comprovante-${result.protocol}.pdf`)}><Download /> Comprovante</button>
+          </div>
+        </div>
+      ) : blocked ? (
+        <Alert tone="warn" title="Registro indisponível">{blocked.message}</Alert>
+      ) : (
+        <>
+          {st.allowed.length > 1 ? (
+            <div className="ep-types">{st.allowed.map((a) => <button key={a.type} className={`btn ${type === a.type ? 'btn-primary' : ''}`} onClick={() => setType(a.type)}>{a.label}</button>)}</div>
+          ) : st.allowed.length === 1 && <div className="ep-next">Agora: <b>{st.allowed[0].label}</b></div>}
+          <div className={`ep-where ${where.tone}`}><MapPin size={16} /> {where.text}</div>
+          {!online && <Alert tone="bad"><WifiOff size={14} /> Sem internet. Conecte-se para bater o ponto.</Alert>}
+          {failure && <Alert tone="bad" title="Ponto NÃO registrado">{failure.error}</Alert>}
+          {needsQr && <button className="btn btn-lg" onClick={() => setScanQr(true)}><QrCode /> {qr ? 'QR Code lido ✓' : 'Ler QR Code do local'}</button>}
+          <FaceCapture purpose="punch" onCapture={submit} onStream={setCam} disabled={!online || (needsQr && !qr)} actionLabel="BATER PONTO" />
+        </>
+      )}
+      {st.today.length > 0 && (
+        <div className="ep-today">
+          <div className="subtle">Hoje</div>
+          {st.today.map((p) => <div key={p.id} className="row between"><span>{p.label}</span><b className="num">{p.time}</b></div>)}
+        </div>
+      )}
+      {scanQr && <Modal title="Ler QR Code do local" onClose={() => setScanQr(false)}><QrScanner onResult={(v) => { setQr(v); setScanQr(false); }} /></Modal>}
+    </div>
   );
 }
 

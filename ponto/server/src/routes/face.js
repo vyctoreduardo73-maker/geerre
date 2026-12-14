@@ -70,7 +70,7 @@ r.post('/consent/revoke', requireCompany, async (req, res) => {
 r.post('/challenge', async (req, res) => {
   if (!req.user) throw new HttpError(401, 'Não autenticado.', 'UNAUTHENTICATED');
   const { purpose } = parse(z.object({ purpose: z.enum(['enroll', 'punch']) }), req.body);
-  const actions = pickActions(purpose === 'enroll' ? 3 : 2);
+  const actions = pickActions(purpose === 'enroll' ? 3 : 1); // ponto do dia a dia: 1 movimento
   const ch = await one(`INSERT INTO challenges(user_id, purpose, actions, expires_at) VALUES ($1,$2,$3, now() + interval '3 minutes') RETURNING id, actions, expires_at`,
     [req.user.id, purpose, JSON.stringify(actions)]);
   res.json({ ...ch, labels: actions.map((a) => ACTION_LABELS[a]), server_time: new Date().toISOString() });
