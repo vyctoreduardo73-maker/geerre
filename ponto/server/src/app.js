@@ -7,6 +7,8 @@ import path from 'node:path';
 import { config } from './config.js';
 import { loadSession, requireAuth, csrfGuard } from './middleware/auth.js';
 import { HttpError } from './lib/http.js';
+import { dbPerRequest } from './db.js';
+import { ensureSuperadmin } from './bootstrap.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import orgRoutes from './routes/org.js';
@@ -44,16 +46,27 @@ export function createApp() {
   // câmera e geolocalização só para a própria origem
   app.use((_req, res, next) => { res.set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()'); next(); });
 
-  // HTTPS obrigatório em produção (atrás de proxy reverso)
-  if (config.isProd) {
+  // IP real do cliente informado pela plataforma (ex.: Cloudflare)
+  if (config.clientIpHeader) {
+    app.use((req, _res, next) => {
+      const ip = String(req.get(config.clientIpHeader) || '').split(',')[0].trim();
+      if (ip) Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+      next();
+    });
+  }
+
+  // HTTPS obrigatório em produção (atrás de proxy reverso). Desligável onde a plataforma já garante HTTPS.
+  if (config.isProd && config.httpsRedirect) {
     app.use((req, res, next) => (req.secure || req.path === '/api/health' ? next() : res.redirect(301, `https://${req.get('host')}${req.originalUrl}`)));
   }
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.get('/api/time', (_req, res) => res.json({ now: new Date().toISOString() }));
 
+  app.use('/api', dbPerRequest);
+  if (config.perRequestDb) app.use('/api', async (_req, _res, next) => { await ensureSuperadmin(); next(); });
   app.use('/api', express.json({ limit: '2mb' }), cookieParser(), csrfGuard, loadSession);
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MIN || 600), standardHeaders: true, legacyHeaders: false, skip: () => process.env.NODE_ENV === 'test' }));
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MIN || 600), standardHeaders: true, legacyHeaders: false, skip: () => process.env.NODE_ENV === 'test', validate: { creationStack: false } }));
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   app.use('/api/auth', authRoutes);

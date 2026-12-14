@@ -120,6 +120,22 @@ Limites do plano gratuito:
 - **O plano gratuito do Supabase não faz backup automático.** Para uso real, use o plano Pro do Supabase (backups diários) ou exporte o banco periodicamente: `pg_dump --schema=ponto "URI-do-session-pooler" > backup.sql`.
 - O banco gratuito do Supabase tem 500 MB, compartilhados com os outros sistemas do projeto. As fotos de evidência (cerca de 20 KB cada) ocupam a maior parte. Ajuste a retenção de evidências em *Configurações* conforme o número de funcionários.
 
+### Opção Cloudflare Workers + Supabase
+
+O sistema também roda no Cloudflare Workers (configuração em `server/wrangler.jsonc`, entrada em `server/src/worker.js`). Ele foi testado localmente no próprio runtime do Cloudflare (`wrangler dev`): login, 2FA, cadastro facial, registro de ponto, bloqueio fora da área, relatórios PDF/Excel/CSV e todas as telas.
+
+**Requer o plano Workers Paid (cerca de US$ 5/mês).** No plano grátis, cada requisição tem só 10 ms de CPU, e o hash de senha do login passa disso.
+
+1. Aplique as migrações no banco antes (no Supabase deste projeto já estão aplicadas). No Workers elas não rodam sozinhas (`SKIP_MIGRATIONS=true`).
+2. No Cloudflare, vá em **Workers & Pages › Create › Import a repository** e escolha o repositório e a branch.
+   - **Root directory:** `ponto/server`
+   - **Build command:** `cd ../web && npm ci --include=dev && npm run build && cd ../server && npm ci`
+   - **Deploy command:** `npx wrangler deploy`
+3. Depois do primeiro deploy, abra **Settings › Variables and Secrets** e adicione como *Secret*: `DATABASE_URL` (URI do Session pooler do Supabase), `BIOMETRIC_KEY` e `APP_KEY` (64 caracteres hex: `openssl rand -hex 32`), `SUPERADMIN_EMAIL` e `SUPERADMIN_PASSWORD`. Faça o deploy de novo.
+4. Acesse `https://ponto-seguro.<sua-conta>.workers.dev`. O administrador é criado no primeiro acesso.
+
+Detalhes desse modo: uma conexão com o banco por requisição (`DB_PER_REQUEST=true`), alertas e retenção via Cron Triggers (a cada 5 min, diário às 03h UTC e semanal) e IP real do cliente via `cf-connecting-ip`. Os cabeçalhos de segurança das páginas estáticas ficam em `web/public/_headers`.
+
 ## Usuários de demonstração
 
 Criados por `npm run seed -- --demo` (empresa "Construtora Horizonte Ltda", 10 funcionários, 3 locais, 5 escalas e 30 dias de histórico):

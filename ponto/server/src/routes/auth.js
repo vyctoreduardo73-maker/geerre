@@ -14,13 +14,16 @@ import { accessLog, audit } from '../lib/audit.js';
 
 const r = Router();
 
-const loginLimiter = rateLimit({
+// Criado no primeiro uso (o Cloudflare Workers não permite timers no carregamento do módulo)
+let _loginLimiter;
+const loginLimiter = (req, res, next) => (_loginLimiter ||= rateLimit({
   windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false,
   // Por IP + e-mail: atrás de proxies que agrupam IPs, um funcionário não bloqueia os demais
   keyGenerator: (req) => `${ipKeyGenerator(req.ip || '')}|${String(req.body?.email || '').toLowerCase().slice(0, 120)}`,
   message: { error: 'Muitas tentativas de login. Aguarde alguns minutos.', code: 'RATE_LIMIT' },
   skip: () => process.env.NODE_ENV === 'test',
-});
+  validate: { creationStack: false },
+}))(req, res, next);
 
 const ADMIN_ROLES = ['superadmin', 'company_admin'];
 

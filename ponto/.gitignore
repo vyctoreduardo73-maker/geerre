@@ -5,3 +5,5 @@ server/data/
 server/backups/
 .env
 *.log
+.dev.vars
+.wrangler/

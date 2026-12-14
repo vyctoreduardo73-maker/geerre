@@ -29,6 +29,12 @@ export const config = {
   // Onde guardar evidências/atestados/logotipos (sempre criptografados): "disk" ou "db" (servidor sem disco persistente)
   storageDriver: env.STORAGE_DRIVER === 'db' ? 'db' : 'disk',
   backupEnabled: env.BACKUP_ENABLED !== 'false',
+  // Cloudflare Workers: uma conexão por requisição (conexões não podem ser compartilhadas entre requisições)
+  perRequestDb: env.DB_PER_REQUEST === 'true',
+  skipMigrations: env.SKIP_MIGRATIONS === 'true',
+  httpsRedirect: env.HTTPS_REDIRECT !== 'false',
+  // Cabeçalho com o IP real do cliente definido pela plataforma (ex.: cf-connecting-ip no Cloudflare)
+  clientIpHeader: (env.CLIENT_IP_HEADER || '').toLowerCase(),
   dataDir: path.resolve(root, env.DATA_DIR || 'data'),
   webDist: path.resolve(root, '../web/dist'),
   biometricKey: key('BIOMETRIC_KEY'),      // AES-256 para templates faciais e evidências

@@ -1,0 +1,33 @@
+// Cloudflare Workers — sistema de ponto. Segredos (DATABASE_URL, BIOMETRIC_KEY, APP_KEY,
+// SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD) são definidos no painel: Settings > Variables and Secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ponto-seguro",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Versão do pdfkit com fontes embutidas (o Worker não tem sistema de arquivos)
+  "alias": { "pdfkit": "./node_modules/pdfkit/js/pdfkit.standalone.js" },
+  "define": { "__filename": "\"/bundle/worker.js\"", "__dirname": "\"/bundle\"" },
+  "triggers": { "crons": ["*/5 * * * *", "0 3 * * *", "0 11 * * 1"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "NODE_ENV": "production",
+    "DB_SCHEMA": "ponto",
+    "DB_SSL": "no-verify",
+    "DB_PER_REQUEST": "true",
+    "SKIP_MIGRATIONS": "true",
+    "STORAGE_DRIVER": "db",
+    "BACKUP_ENABLED": "false",
+    "JOBS_ENABLED": "false",
+    "HTTPS_REDIRECT": "false",
+    "CLIENT_IP_HEADER": "cf-connecting-ip",
+    "RATE_LIMIT_PER_MIN": "1500",
+    "ENFORCE_ADMIN_2FA": "true"
+  }
+}

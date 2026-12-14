@@ -1,0 +1,12 @@
+# Cabeçalhos de segurança para os arquivos estáticos servidos pela rede do Cloudflare
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; font-src 'self' https: data:; form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; upgrade-insecure-requests; connect-src 'self' https://nominatim.openstreetmap.org; media-src 'self' blob:; worker-src 'self' blob:
+  Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
