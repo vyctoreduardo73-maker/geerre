@@ -12,7 +12,7 @@ const defaults = {
   JOBS_ENABLED: 'false',
   HTTPS_REDIRECT: 'false',
   CLIENT_IP_HEADER: 'x-nf-client-connection-ip',
-  ENFORCE_ADMIN_2FA: 'true',
+  ENFORCE_ADMIN_2FA: 'false', // 2FA opcional (pode ser ativado em "Meu perfil e segurança")
   MAX_UPLOAD_BYTES: '4000000',
   RATE_LIMIT_PER_MIN: '1500',
 };
