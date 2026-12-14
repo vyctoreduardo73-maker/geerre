@@ -372,3 +372,44 @@ test('retenção LGPD elimina biometria de desligados após 30 dias e preserva a
   if (other) assert.ok((await one('SELECT count(*)::int AS n FROM face_templates WHERE employee_id=$1', [other.employee_id])).n > 0);
   await q('UPDATE employees SET active=true WHERE id=$1', [tpl.employee_id]);
 });
+
+test('autocadastro pelo QR Code da empresa: cria funcionário com escala e local, e bloqueia QR inválido', async () => {
+  const rh = await login('rh@horizonte.com.br');
+  const sched = await one("SELECT id FROM schedules WHERE company_id=(SELECT company_id FROM users WHERE email='rh@horizonte.com.br') AND type='weekly' LIMIT 1");
+  const loc = await one("SELECT id FROM locations WHERE name='Matriz - Paulista'");
+  let inv = await put(rh, '/api/admin/invite?origin=https://ponto.exemplo.com', { schedule_id: sched.id, location_ids: [loc.id] });
+  assert.equal(inv.status, 200, JSON.stringify(inv.body));
+  assert.match(inv.body.url, /^https:\/\/ponto\.exemplo\.com\/cadastro\/[\w-]+$/);
+  assert.match(inv.body.qr, /^data:image\/png;base64,/);
+  const token = inv.body.url.split('/').pop();
+
+  const anon = request.agent(app);
+  const info = await anon.get(`/api/public/invite/${token}`);
+  assert.equal(info.status, 200);
+  assert.ok(info.body.company);
+  // senha fraca e CPF inválido
+  assert.equal((await post(anon, `/api/public/invite/${token}/signup`, { full_name: 'Maria Teste', cpf: '38491726519', email: 'maria@x.com', password: '123' })).body.code, 'WEAK_PASSWORD');
+  assert.equal((await post(anon, `/api/public/invite/${token}/signup`, { full_name: 'Maria Teste', cpf: '11111111111', email: 'maria@x.com', password: 'Senha1234' })).status, 400);
+  // sucesso: já entra logada
+  const ok = await post(anon, `/api/public/invite/${token}/signup`, { full_name: 'Maria Teste', cpf: '384.917.265-19', email: 'Maria@X.com', password: 'Senha1234' });
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  assert.deepEqual(ok.body.pending, []);
+  const me = await anon.get('/api/auth/me');
+  assert.equal(me.body.user.role, 'employee');
+  const emp = await one("SELECT e.* FROM employees e WHERE cpf='38491726519'");
+  assert.equal(emp.schedule_id, sched.id);
+  assert.ok(await one('SELECT 1 FROM location_employees WHERE employee_id=$1 AND location_id=$2', [emp.id, loc.id]));
+  assert.ok(await one("SELECT 1 FROM notifications WHERE type='self_signup'"));
+  // mesmo CPF/e-mail de novo
+  assert.equal((await post(request.agent(app), `/api/public/invite/${token}/signup`, { full_name: 'Outra', cpf: '38491726519', email: 'outra@x.com', password: 'Senha1234' })).body.code, 'CPF_TAKEN');
+  assert.equal((await post(request.agent(app), `/api/public/invite/${token}/signup`, { full_name: 'Outra', cpf: '73015469800', email: 'maria@x.com', password: 'Senha1234' })).body.code, 'EMAIL_TAKEN');
+  // gerar novo QR invalida o antigo; desativar bloqueia
+  inv = await post(rh, '/api/admin/invite/rotate', {});
+  assert.equal((await request(app).get(`/api/public/invite/${token}`)).status, 404);
+  const token2 = inv.body.url.split('/').pop();
+  await put(rh, '/api/admin/invite', { active: false });
+  assert.equal((await request(app).get(`/api/public/invite/${token2}`)).body.code, 'INVITE_INVALID');
+  // funcionário não acessa a configuração
+  const maria = await login('maria@x.com', 'Senha1234');
+  assert.equal((await maria.get('/api/admin/invite')).status, 403);
+});

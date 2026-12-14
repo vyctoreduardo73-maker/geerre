@@ -10,6 +10,7 @@ import { HttpError } from './lib/http.js';
 import { dbPerRequest } from './db.js';
 import { ensureSuperadmin } from './bootstrap.js';
 import authRoutes from './routes/auth.js';
+import { publicInvite, adminInvite } from './routes/invites.js';
 import adminRoutes from './routes/admin.js';
 import orgRoutes from './routes/org.js';
 import employeeRoutes from './routes/employees.js';
@@ -71,7 +72,9 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/face', (req, res, next) => (req.path === '/consent/term' ? next() : requireAuth(req, res, next)), faceRoutes);
+  app.use('/api/public/invite', publicInvite);
   app.use('/api', requireAuth);
+  app.use('/api/admin/invite', adminInvite);
   app.use('/api/admin', adminRoutes);
   app.use('/api/org', orgRoutes);
   app.use('/api/employees', employeeRoutes);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Upload, Download, Search, ScanFace, Pencil, History, KeyRound } from 'lucide-react';
+import { Plus, Upload, Download, Search, ScanFace, Pencil, History, KeyRound, QrCode, Printer, RefreshCw, Copy } from 'lucide-react';
 import { api, download, qs } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { PageHead, useLoad, Loading, Alert, Modal, Field, useAction, Badge, Empty, Tabs } from '../components/ui.jsx';
@@ -16,10 +16,12 @@ export default function Employees() {
   const [face, setFace] = useState(null);
   const [hist, setHist] = useState(null);
   const [imp, setImp] = useState(false);
+  const [invite, setInvite] = useState(false);
   return (
     <>
       <PageHead title="Funcionários" subtitle={`${data?.length ?? '…'} funcionário(s)`}>
         {isAdmin && <>
+          <button className="btn" onClick={() => setInvite(true)}><QrCode /> QR Code de cadastro</button>
           <button className="btn" onClick={() => setImp(true)}><Upload /> Importar planilha</button>
           <button className="btn btn-primary" onClick={() => setEdit({})}><Plus /> Novo funcionário</button>
         </>}
@@ -63,6 +65,7 @@ export default function Employees() {
         {face.face_enrolled_at && <div style={{ marginTop: 12 }}><RemoveBiometric emp={face} onDone={() => { setFace(null); reload(); }} /></div>}
       </Modal>}
       {hist && <HistoryModal emp={hist} onClose={() => setHist(null)} />}
+      {invite && <InviteModal onClose={() => { setInvite(false); reload(); }} />}
       {imp && <ImportModal onClose={() => setImp(false)} onDone={reload} />}
     </>
   );
@@ -189,3 +192,46 @@ function HistoryModal({ emp, onClose }) {
 }
 
 export { KeyRound };
+
+/** QR Code de autocadastro: o funcionário lê, informa nome, CPF, e-mail e senha, e já entra. */
+function InviteModal({ onClose }) {
+  const [inv, setInv] = useState(null);
+  const [opts, setOpts] = useState({ schedules: [], locations: [] });
+  const [run, busy] = useAction();
+  const origin = `?origin=${encodeURIComponent(window.location.origin)}`;
+  useEffect(() => {
+    api(`/admin/invite${origin}`).then(setInv);
+    Promise.all([api('/org/schedules'), api('/locations')]).then(([schedules, locations]) => setOpts({ schedules, locations }));
+  }, [origin]);
+  const save = (patch, msg) => run(() => api(`/admin/invite${origin}`, { method: 'PUT', body: patch }), msg).then(setInv);
+  if (!inv) return <Modal title="QR Code de cadastro" onClose={onClose}><Loading /></Modal>;
+  const toggleLoc = (id) => save({ location_ids: inv.location_ids.includes(id) ? inv.location_ids.filter((x) => x !== id) : [...inv.location_ids, id] });
+  const print = () => { const w = window.open(''); w.document.write(`<title>Cadastro de funcionários</title><div style="text-align:center;font-family:sans-serif;padding-top:40px"><h1>Cadastro de funcionários</h1><p style="font-size:20px">Aponte a câmera do celular para o QR Code,<br>preencha seus dados e crie sua senha.</p><img src="${inv.qr}" width="440"></div>`); w.document.close(); w.print(); };
+  return (
+    <Modal title="QR Code de cadastro" wide onClose={onClose} footer={<>
+      <button className="btn" disabled={busy} onClick={() => confirm('Gerar um novo QR Code? O QR antigo (impresso ou enviado) deixa de funcionar.') && run(() => api(`/admin/invite/rotate${origin}`, { method: 'POST' }), 'Novo QR Code gerado.').then(setInv)}><RefreshCw /> Gerar novo</button>
+      <button className="btn btn-primary" onClick={print} disabled={!inv.active}><Printer /> Imprimir</button></>}>
+      <div className="invite-qr">
+        <img src={inv.qr} alt="QR Code de cadastro" style={{ opacity: inv.active ? 1 : 0.25 }} />
+        <div className="stack">
+          <p className="muted" style={{ margin: 0 }}>O funcionário lê este QR Code com o celular, informa <b>nome, CPF, e-mail e senha</b> e já entra no sistema para cadastrar o rosto. Você recebe um aviso a cada novo cadastro.</p>
+          <label className="check"><input type="checkbox" checked={inv.active} disabled={busy} onChange={(e) => save({ active: e.target.checked }, e.target.checked ? 'Cadastro por QR ativado.' : 'Cadastro por QR desativado.')} /> Cadastro por QR Code ativo</label>
+          <div className="row" style={{ flexWrap: 'nowrap' }}><input className="input mono" style={{ flex: 1, minWidth: 0 }} readOnly value={inv.url} onFocus={(e) => e.target.select()} /><button className="btn btn-icon" title="Copiar link" onClick={() => navigator.clipboard?.writeText(inv.url)}><Copy /></button></div>
+          <Field label="Escala aplicada automaticamente" hint="Sem escala, o funcionário só bate ponto depois que você definir uma.">
+            <select className="input" value={inv.schedule_id || ''} disabled={busy} onChange={(e) => save({ schedule_id: e.target.value || null }, 'Escala salva.')}>
+              <option value="">— definir depois —</option>
+              {opts.schedules.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Locais liberados automaticamente">
+            <div className="stack" style={{ gap: 4 }}>
+              {opts.locations.length ? opts.locations.filter((l) => l.active).map((l) => <label key={l.id} className="check"><input type="checkbox" disabled={busy} checked={inv.location_ids.includes(l.id)} onChange={() => toggleLoc(l.id)} /> {l.name}</label>)
+                : <span className="subtle">Nenhum local cadastrado.</span>}
+            </div>
+          </Field>
+          <p className="subtle" style={{ margin: 0 }}>{inv.signups} cadastro(s) feitos por este QR. Se o QR vazar, clique em <b>Gerar novo</b>.</p>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -295,3 +295,12 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ep-ok { text-align: center; padding: 20px 8px; } .ep-ok > svg { width: 72px; height: 72px; color: var(--good); }
 .ep-ok h2 { margin: 8px 0 4px; font-size: 24px; } .ep-ok p { margin: 2px 0; font-size: 17px; }
 .ep-today { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 6px; }
+
+/* ---- Autocadastro por QR Code ---- */
+.signup { min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.signup-card { width: 100%; max-width: 440px; padding: 24px; }
+.signup-company { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 10px; background: var(--primary-soft); color: var(--text); }
+.signup-company svg { color: var(--primary); flex: none; }
+.invite-qr { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+.invite-qr img { width: 220px; border-radius: 10px; background: #fff; }
+@media (max-width: 640px) { .invite-qr { grid-template-columns: 1fr; } .invite-qr img { margin: 0 auto; } }

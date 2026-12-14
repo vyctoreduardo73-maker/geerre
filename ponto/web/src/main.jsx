@@ -7,6 +7,7 @@ import { AuthProvider, useAuth, useTheme } from './lib/auth.jsx';
 import { ToastProvider, Loading } from './components/ui.jsx';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
+import Signup from './pages/Signup.jsx';
 
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const Presence = lazy(() => import('./pages/Presence.jsx'));
@@ -47,6 +48,8 @@ function Root() {
   useTheme();
   const { me } = useAuth();
   if (me === undefined) return <Loading />;
+  const invite = window.location.pathname.match(/^\/cadastro\/([\w-]{10,100})$/);
+  if (invite) return <Signup token={invite[1]} />;
   if (!me || me.stage !== 'full') return <Login />;
   const staff = ['manager', 'company_admin', 'superadmin'];
   const admin = ['company_admin', 'superadmin'];
