@@ -61,7 +61,7 @@ export default function FaceEnroll({ employeeId, self = false, onDone }) {
         <ul className="muted" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
           <li>Fique em local bem iluminado, sem luz forte atrás de você.</li>
           <li>Retire óculos escuros, boné ou máscara.</li>
-          <li>Siga as ações solicitadas (piscar, virar o rosto, sorrir) — elas comprovam que é uma pessoa real.</li>
+          <li>Siga as ações solicitadas (virar o rosto para os lados e sorrir) — elas comprovam que é uma pessoa real.</li>
           <li>Fotos, telas e vídeos são recusados; tentativas são registradas.</li>
         </ul>
         {error && <Alert tone="bad">{error}</Alert>}

@@ -156,7 +156,7 @@ O funcionário "João" não tem escala, para demonstrar o bloqueio. Local princi
 |---|---|
 | Perfis | superadmin, administrador da empresa, gestor, funcionário e terminal, com permissões aplicadas no servidor (`middleware/auth.js`) |
 | Reconhecimento facial | Cadastro guiado com prova de vida, 1:1 na marcação, 1:N no quiosque e entre funcionários, templates criptografados, recadastro, bloqueio de rosto já cadastrado para outra pessoa e registro de tentativas inválidas |
-| Prova de vida | Desafio aleatório (piscar, virar à esquerda/direita, sorrir) gerado e validado no servidor, verificação de ordem e tempo das ações e rejeição de descritores idênticos (foto estática/tela) ou inconsistentes |
+| Prova de vida | Desafio aleatório (virar à esquerda/direita, sorrir) gerado e validado no servidor, verificação de ordem e tempo das ações e rejeição de descritores idênticos (foto estática/tela) ou inconsistentes |
 | Geolocalização | Locais ilimitados (busca de endereço, mapa, raio), vínculo por funcionário/departamento/todos, cálculo de distância (haversine) e a mensagem de bloqueio exigida |
 | Antifraude de GPS | Precisão insuficiente, leitura antiga ou futura, precisão irreal, poucas casas decimais, leituras idênticas, deslocamento impossível (>300 km/h) e fuso divergente. Marcações suspeitas são sinalizadas ou bloqueadas (configurável) |
 | Tela de ponto | Nome, foto, data/hora do servidor, local, status da câmera/GPS/rosto/área, próximo tipo detectado automaticamente, confirmação com protocolo, evidência e comprovante PDF |

@@ -1,7 +1,7 @@
 // Biometria facial — comparação de descritores (128-d) e verificação de
 // prova de vida (liveness) por desafio aleatório.
 //
-// Fluxo: o servidor sorteia ações (piscar, virar o rosto, sorrir) e emite
+// Fluxo: o servidor sorteia ações (virar o rosto, sorrir) e emite
 // um desafio de uso único com validade curta. O navegador captura vários
 // quadros, extrai descritores faciais e métricas de pontos de referência
 // (landmarks) e envia ao servidor, que REAVALIA a sequência, a coerência
@@ -12,7 +12,9 @@ import { config } from '../config.js';
 import { encryptString, decryptString } from './crypto.js';
 
 export const DESCRIPTOR_LEN = 128;
-export const ACTIONS = ['blink', 'turn_left', 'turn_right', 'smile'];
+// Piscar foi retirado do sorteio (pouco confiável em câmeras comuns); a verificação
+// de 'blink' continua existindo para desafios antigos.
+export const ACTIONS = ['turn_left', 'turn_right', 'smile'];
 export const ACTION_LABELS = {
   blink: 'Pisque os olhos',
   turn_left: 'Vire levemente o rosto para a esquerda',
@@ -40,15 +42,13 @@ export const encryptDescriptor = (d) => encryptString(JSON.stringify(d.map((x) =
 export const decryptDescriptor = (s) => JSON.parse(decryptString(s, config.biometricKey));
 
 export function pickActions(n = 2) {
+  // embaralha (Fisher-Yates) e pega n ações distintas, em ordem aleatória
   const pool = [...ACTIONS];
-  const out = [];
-  while (out.length < n) {
-    const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    // evita esquerda+direita juntas (menos natural); mantém aleatoriedade
-    if ((a === 'turn_left' && out.includes('turn_right')) || (a === 'turn_right' && out.includes('turn_left'))) continue;
-    out.push(a);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return out;
+  return pool.slice(0, Math.min(n, pool.length));
 }
 
 /**
