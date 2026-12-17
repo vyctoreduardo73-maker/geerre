@@ -1,6 +1,6 @@
 // Service worker: instalação do app, uso em campo sem sinal e notificações push.
 // As APIs nunca são armazenadas aqui; os últimos dados ficam no aparelho pela própria tela.
-const CACHE = 'visitas-v3';
+const CACHE = 'visitas-v4';
 const PAGES = 'visitas-pages';
 const STATIC = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 

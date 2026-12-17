@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, viewportFit: 'cover',
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#152c58' }, { media: '(prefers-color-scheme: dark)', color: '#020617' }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#253253' }, { media: '(prefers-color-scheme: dark)', color: '#020617' }],
 };
 
 // Aplica o tema antes de renderizar (evita "piscar")

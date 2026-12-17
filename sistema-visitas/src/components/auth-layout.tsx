@@ -5,7 +5,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-brand-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         {/* Arco vermelho e azul-claro inspirados no logotipo */}
-        <div className="absolute -right-40 -top-40 h-[28rem] w-[28rem] rounded-full border-[28px] border-accent-600/80 border-t-transparent border-r-transparent rotate-12" />
+        <div className="absolute -right-40 -top-40 h-[28rem] w-[28rem] rounded-full border-[28px] border-accent-400/70 border-t-transparent border-r-transparent rotate-12" />
         <div className="absolute -bottom-48 -left-24 h-[30rem] w-[30rem] rounded-full border-[22px] border-sky2-300/30 border-b-transparent border-l-transparent" />
         <div className="relative flex items-center gap-3">
           <img src="/logo.png" alt="CMM Sistemas" className="h-14 w-14 rounded-full shadow-lg ring-4 ring-white/10" />
