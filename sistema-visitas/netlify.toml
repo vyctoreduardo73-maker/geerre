@@ -14,3 +14,7 @@
 # O motor do Prisma precisa ir junto com as funções do servidor
 [functions]
   included_files = ["node_modules/.prisma/client/**", "prisma/schema.prisma"]
+
+# Adaptador oficial do Next.js no Netlify (rotas, API e páginas dinâmicas)
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
