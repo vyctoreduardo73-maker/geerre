@@ -11,7 +11,7 @@ import { api, qs } from '@/lib/client';
 import { fTime, fmt, toDateInput } from '@/lib/dates';
 import { COLOR_GROUP_LABEL, colorGroup, displayStatus, STATUS_LABEL, type ColorGroup } from '@/lib/constants';
 import { useApp } from '@/components/app-context';
-import { Modal, PriorityBadge, Spinner, StatusBadge } from '@/components/ui';
+import { Loading, Modal, PriorityBadge, Spinner, StatusBadge } from '@/components/ui';
 
 type Ev = { id: string; code: number; startAt: string; endAt: string; status: string; type: string; subject: string; priority: string; address: string; client: { name: string }; employee: { id: string; name: string; color: string } };
 type View = 'day' | 'week' | 'month';
@@ -49,6 +49,9 @@ export default function AgendaPage() {
   const [employeeId, setEmployeeId] = useState('');
   const [selected, setSelected] = useState<Ev | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  // Hora atual só no navegador (o servidor usa outro fuso e geraria HTML diferente).
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     const m = window.matchMedia('(max-width: 767px)');
@@ -109,11 +112,10 @@ export default function AgendaPage() {
           {days.map((d) => {
             const evs = dayEvents(d);
             const pos = layoutDay(evs);
-            const now = new Date();
             return (
               <div key={+d} className="relative border-l border-slate-100 dark:border-slate-800">
                 {hours.map((h) => <div key={h} onClick={() => newAt(d, h)} className={`border-b border-slate-100 dark:border-slate-800 ${isStaff ? 'cursor-pointer hover:bg-brand-50/50 dark:hover:bg-brand-950/20' : ''}`} style={{ height: HOUR_PX }} />)}
-                {isToday(d) && now.getHours() >= h0 && now.getHours() < h1 && <div className="pointer-events-none absolute left-0 right-0 z-10 border-t-2 border-red-500" style={{ top: (now.getHours() - h0 + now.getMinutes() / 60) * HOUR_PX }} />}
+                {now && isToday(d) && now.getHours() >= h0 && now.getHours() < h1 && <div className="pointer-events-none absolute left-0 right-0 z-10 border-t-2 border-red-500" style={{ top: (now.getHours() - h0 + now.getMinutes() / 60) * HOUR_PX }} />}
                 {evs.map((e) => {
                   const s = new Date(e.startAt), en = new Date(e.endAt);
                   const top = (s.getHours() - h0 + s.getMinutes() / 60) * HOUR_PX;
@@ -198,6 +200,8 @@ export default function AgendaPage() {
       </div>
     );
   };
+
+  if (!now) return <Loading />;
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(range[0], i));
 

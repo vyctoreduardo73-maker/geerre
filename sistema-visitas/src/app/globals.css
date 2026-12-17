@@ -34,3 +34,17 @@
 
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 @media print { .no-print { display: none !important; } }
+
+/* Relatório em folhas A4 */
+.a4-page { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body { background: #fff !important; }
+  body:has(> .a4-print) > *:not(.a4-print) { display: none !important; }
+  .a4-print { position: static !important; inset: auto !important; overflow: visible !important; background: none !important; backdrop-filter: none !important; }
+  .a4-print .a4-zoom { zoom: 1 !important; padding: 0 !important; }
+  .a4-print .a4-zoom > * + * { margin-top: 0 !important; }
+  .a4-print .a4-page { box-shadow: none !important; margin: 0 !important; height: 297mm; overflow: hidden; break-after: page; }
+  .a4-print .a4-page:last-child { break-after: auto; }
+  .a4-print .a4-measure { display: none !important; }
+}

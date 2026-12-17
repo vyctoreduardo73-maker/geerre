@@ -2,12 +2,13 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { addDays, startOfMonth, endOfMonth, subMonths, startOfYear } from 'date-fns';
-import { FileDown, FileSpreadsheet, BarChart3, Play } from 'lucide-react';
+import { FileDown, FileSpreadsheet, BarChart3, Play, FileText } from 'lucide-react';
 import { api, qs, ClientError } from '@/lib/client';
 import { combine, fDate, fTime, toDateInput, fDateTime } from '@/lib/dates';
 import { PRIORITY_LABEL, RESULT_LABEL, STATUS_LABEL, STATUSES, type DisplayStatus } from '@/lib/constants';
 import { useApp } from '@/components/app-context';
 import { EmptyState, Loading, PageHeader, Spinner, StatusBadge, useToast } from '@/components/ui';
+import { ReportA4 } from '@/components/report-a4';
 
 const TYPES = [
   { v: 'period', l: 'Visitas por período' },
@@ -37,6 +38,7 @@ function Inner() {
   const [rep, setRep] = useState<Rep | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [a4, setA4] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ items: { id: string; name: string }[] }>('/api/clients?limit=200').then((r) => setClients(r.items));
@@ -95,7 +97,7 @@ function Inner() {
       ];
       for (const r of rep.rows) ws.addRow({ code: r.code, date: fDate(r.startAt), start: fTime(r.startAt), end: fTime(r.endAt), client: r.client, city: r.city ?? '', employee: r.employee, type: r.type, subject: r.subject, priority: PRIORITY_LABEL[r.priority], status: STATUS_LABEL[r.displayStatus], result: r.result ? RESULT_LABEL[r.result] : '', ret: r.needsReturn ? 'Sim' : '', dur: r.durationMin ?? '', report: r.report ?? r.notDoneReason ?? '' });
       ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F49EB' } };
+      ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF253253' } };
       ws.autoFilter = { from: 'A1', to: 'O1' };
       ws.views = [{ state: 'frozen', ySplit: 1 }];
       const we = wb.addWorksheet('Por funcionário');
@@ -122,11 +124,11 @@ function Inner() {
       doc.text(`Total: ${s.total}   Concluídas: ${s.completed}   Pendentes: ${s.pending}   Atrasadas: ${s.late}   Não realizadas: ${s.notDone}   Canceladas: ${s.canceled}   Taxa de conclusão: ${s.completionRate}%`, 40, 88);
       let y = 100;
       if (showEmp || rep.byEmployee.length) {
-        autoTable(doc, { startY: y, head: [['Funcionário', 'Total', 'Concluídas', 'Não realizadas', 'Canceladas', 'Atrasadas', 'Duração média', 'Taxa']], body: rep.byEmployee.map((e) => [e.name, e.total, e.completed, e.notDone, e.canceled, e.late, e.avgDuration != null ? `${e.avgDuration} min` : '—', `${e.rate}%`]), styles: { fontSize: 8 }, headStyles: { fillColor: [31, 73, 235] } });
+        autoTable(doc, { startY: y, head: [['Funcionário', 'Total', 'Concluídas', 'Não realizadas', 'Canceladas', 'Atrasadas', 'Duração média', 'Taxa']], body: rep.byEmployee.map((e) => [e.name, e.total, e.completed, e.notDone, e.canceled, e.late, e.avgDuration != null ? `${e.avgDuration} min` : '—', `${e.rate}%`]), styles: { fontSize: 8 }, headStyles: { fillColor: [37, 50, 83] } });
         y = (doc as any).lastAutoTable.finalY + 16;
       }
       if (!showEmp) {
-        autoTable(doc, { startY: y, head: [['Nº', 'Data', 'Horário', 'Cliente', 'Funcionário', 'Tipo', 'Status', 'Resultado / motivo']], body: rep.rows.map((r) => [r.code, fDate(r.startAt), `${fTime(r.startAt)}–${fTime(r.endAt)}`, r.client, r.employee, r.type, STATUS_LABEL[r.displayStatus], r.result ? RESULT_LABEL[r.result] + (r.needsReturn ? ' (retorno)' : '') : r.notDoneReason ?? '']), styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [31, 73, 235] }, columnStyles: { 3: { cellWidth: 150 }, 7: { cellWidth: 160 } } });
+        autoTable(doc, { startY: y, head: [['Nº', 'Data', 'Horário', 'Cliente', 'Funcionário', 'Tipo', 'Status', 'Resultado / motivo']], body: rep.rows.map((r) => [r.code, fDate(r.startAt), `${fTime(r.startAt)}–${fTime(r.endAt)}`, r.client, r.employee, r.type, STATUS_LABEL[r.displayStatus], r.result ? RESULT_LABEL[r.result] + (r.needsReturn ? ' (retorno)' : '') : r.notDoneReason ?? '']), styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [37, 50, 83] }, columnStyles: { 3: { cellWidth: 150 }, 7: { cellWidth: 160 } } });
       }
       const pages = doc.getNumberOfPages();
       for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text(`Página ${i} de ${pages}`, doc.internal.pageSize.getWidth() - 90, doc.internal.pageSize.getHeight() - 20); }
@@ -138,6 +140,7 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Relatórios" subtitle="Filtre, visualize e exporte em PDF ou Excel." actions={rep && <>
+        <button className="btn-primary" onClick={() => setA4(fDateTime(new Date()))}><FileText className="h-4 w-4" />Visualizar A4</button>
         <button className="btn-secondary" onClick={exportPdf} disabled={!!exporting}>{exporting === 'pdf' ? <Spinner className="h-4 w-4" /> : <FileDown className="h-4 w-4" />}PDF</button>
         <button className="btn-secondary" onClick={exportExcel} disabled={!!exporting}>{exporting === 'xlsx' ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}Excel</button>
       </>} />
@@ -211,6 +214,16 @@ function Inner() {
             </section>
           )}
         </div>
+      )}
+
+      {rep && a4 && (
+        <ReportA4
+          onClose={() => setA4(null)}
+          company={me?.company.name ?? ''} logo={me?.company.logo || '/logo.png'} title={typeLabel}
+          filterText={filterText()} generatedAt={a4}
+          summary={rep.summary} rows={rep.rows} byEmployee={rep.byEmployee}
+          showRows={!showEmp} showEmployees={showEmp || rep.byEmployee.length > 1} colors={colors}
+        />
       )}
     </div>
   );
