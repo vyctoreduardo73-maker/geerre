@@ -1,6 +1,8 @@
-# Publicação no Netlify (Next.js + PostgreSQL externo, ex.: Supabase).
-# Variáveis obrigatórias no painel do Netlify: DATABASE_URL, AUTH_SECRET, CRON_SECRET, APP_URL.
-# SEED_ON_BUILD=true cria os dados de demonstração no primeiro build (não repete se já existirem).
+# Publicação no Netlify (Next.js + PostgreSQL).
+# Banco: o Netlify Database é criado automaticamente (pacote @netlify/database) e as tabelas vêm de
+# netlify/database/migrations. Para usar outro PostgreSQL, defina DATABASE_URL.
+# Variáveis obrigatórias no painel do Netlify: AUTH_SECRET, CRON_SECRET, APP_URL.
+# SEED_ON_BUILD=true roda o seed do Prisma no build (somente com DATABASE_URL externo).
 [build]
   command = "npx prisma generate && if [ \"$SEED_ON_BUILD\" = \"true\" ]; then npm run db:seed; fi && npx next build"
   publish = ".next"

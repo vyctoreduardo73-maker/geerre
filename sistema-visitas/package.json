@@ -16,6 +16,7 @@
     "start:standalone": "node .next/standalone/server.js"
   },
   "dependencies": {
+    "@netlify/database": "^2.0.4",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
