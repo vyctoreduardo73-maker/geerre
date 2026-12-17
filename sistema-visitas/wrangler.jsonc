@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "iag-visitas",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "iag-visitas" }],
+  "observability": { "enabled": true },
+  // Lembretes automáticos a cada 5 minutos (substitui a função agendada do Netlify)
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

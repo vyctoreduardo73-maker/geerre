@@ -7,3 +7,6 @@ backups/
 tests/screens/
 rclone/
 .netlify
+.dev.vars
+.open-next
+.wrangler

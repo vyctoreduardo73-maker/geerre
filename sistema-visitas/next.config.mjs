@@ -1,9 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // No Netlify o adaptador oficial cuida do empacotamento; nos demais (Docker/Node) usa o modo standalone
-  output: process.env.NETLIFY ? undefined : 'standalone',
+  output: process.env.NETLIFY || process.env.OPEN_NEXT ? undefined : 'standalone',
   poweredByHeader: false,
-  serverExternalPackages: ['web-push', '@prisma/client', 'bcryptjs', 'nodemailer', 'exceljs'],
+  serverExternalPackages: ['web-push', '@prisma/client', '.prisma/client', 'bcryptjs', 'nodemailer', 'exceljs', 'pg'],
   experimental: { serverActions: { bodySizeLimit: '12mb' } },
   async headers() {
     return [
@@ -21,3 +21,9 @@ const nextConfig = {
   },
 };
 export default nextConfig;
+
+// Permite usar getCloudflareContext() também no `next dev`
+if (process.env.NODE_ENV === 'development' && process.env.OPEN_NEXT) {
+  const { initOpenNextCloudflareForDev } = await import('@opennextjs/cloudflare');
+  initOpenNextCloudflareForDev();
+}
