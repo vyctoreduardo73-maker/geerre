@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  // No Netlify o adaptador oficial cuida do empacotamento; nos demais (Docker/Node) usa o modo standalone
+  output: process.env.NETLIFY ? undefined : 'standalone',
   poweredByHeader: false,
   serverExternalPackages: ['web-push', '@prisma/client', 'bcryptjs', 'nodemailer', 'exceljs'],
   experimental: { serverActions: { bodySizeLimit: '12mb' } },
