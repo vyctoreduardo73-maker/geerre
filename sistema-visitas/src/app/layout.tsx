@@ -7,15 +7,15 @@ import { PwaRegister } from '@/components/pwa-register';
 const font = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: 'Agenda de Visitas', template: '%s · Agenda de Visitas' },
+  title: { default: 'CMM Sistemas · Agenda de Visitas', template: '%s · CMM Sistemas' },
   description: 'Sistema de agendamento e controle de visitas',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Visitas', statusBarStyle: 'default' },
-  icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },
+  appleWebApp: { capable: true, title: 'CMM Visitas', statusBarStyle: 'default' },
+  icons: { icon: [{ url: '/favicon.png', sizes: '48x48' }, { url: '/icons/icon-192.png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' },
 };
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, viewportFit: 'cover',
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#1f49eb' }, { media: '(prefers-color-scheme: dark)', color: '#020617' }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#152c58' }, { media: '(prefers-color-scheme: dark)', color: '#020617' }],
 };
 
 // Aplica o tema antes de renderizar (evita "piscar")

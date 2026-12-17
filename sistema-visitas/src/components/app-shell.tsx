@@ -102,8 +102,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const Brand = () => (
     <div className="flex items-center gap-3">
       {me?.company.logo
-        ? <img src={me.company.logo} alt="" className="h-9 w-9 rounded-xl object-contain" />
-        : <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><CalendarDays className="h-5 w-5" /></div>}
+        ? <img src={me.company.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
+        : <img src="/logo.png" alt="CMM Sistemas" className="h-10 w-10 shrink-0 rounded-full shadow-sm" />}
       <div className="min-w-0 leading-tight">
         <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{me?.company.name ?? 'Agenda de Visitas'}</p>
         <p className="text-[11px] text-slate-500">Gestão de visitas</p>
