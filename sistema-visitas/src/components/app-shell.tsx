@@ -103,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex items-center gap-3">
       {me?.company.logo
         ? <img src={me.company.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
-        : <img src="/logo.png" alt="CMM Sistemas" className="h-10 w-10 shrink-0 rounded-full shadow-sm" />}
+        : <img src="/logo.png" alt="IAG Sistemas" className="h-10 w-10 shrink-0 rounded-full shadow-sm" />}
       <div className="min-w-0 leading-tight">
         <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{me?.company.name ?? 'Agenda de Visitas'}</p>
         <p className="text-[11px] text-slate-500">Gestão de visitas</p>

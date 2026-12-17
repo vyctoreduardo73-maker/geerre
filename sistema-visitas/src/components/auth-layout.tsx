@@ -8,9 +8,9 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div className="absolute -right-40 -top-40 h-[28rem] w-[28rem] rounded-full border-[28px] border-accent-400/70 border-t-transparent border-r-transparent rotate-12" />
         <div className="absolute -bottom-48 -left-24 h-[30rem] w-[30rem] rounded-full border-[22px] border-sky2-300/30 border-b-transparent border-l-transparent" />
         <div className="relative flex items-center gap-3">
-          <img src="/logo.png" alt="CMM Sistemas" className="h-14 w-14 rounded-full shadow-lg ring-4 ring-white/10" />
+          <img src="/logo.png" alt="IAG Sistemas" className="h-14 w-14 rounded-full shadow-lg ring-4 ring-white/10" />
           <div className="leading-tight">
-            <p className="text-lg font-extrabold tracking-wide">CMM SISTEMAS</p>
+            <p className="text-lg font-extrabold tracking-wide">IAG SISTEMAS</p>
             <p className="text-sm text-brand-200">Agenda de Visitas</p>
           </div>
         </div>
@@ -27,8 +27,8 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <img src="/logo.png" alt="CMM Sistemas" className="h-12 w-12 rounded-full shadow" />
-            <div className="leading-tight"><p className="text-lg font-extrabold text-brand-900 dark:text-white">CMM SISTEMAS</p><p className="text-xs text-slate-500">Agenda de Visitas</p></div>
+            <img src="/logo.png" alt="IAG Sistemas" className="h-12 w-12 rounded-full shadow" />
+            <div className="leading-tight"><p className="text-lg font-extrabold text-brand-900 dark:text-white">IAG SISTEMAS</p><p className="text-xs text-slate-500">Agenda de Visitas</p></div>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h1>
           <p className="mb-8 mt-1 text-sm text-slate-500">{subtitle}</p>

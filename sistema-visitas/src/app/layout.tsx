@@ -7,10 +7,10 @@ import { PwaRegister } from '@/components/pwa-register';
 const font = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: 'CMM Sistemas · Agenda de Visitas', template: '%s · CMM Sistemas' },
+  title: { default: 'IAG Sistemas · Agenda de Visitas', template: '%s · IAG Sistemas' },
   description: 'Sistema de agendamento e controle de visitas',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'CMM Visitas', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'IAG Visitas', statusBarStyle: 'default' },
   icons: { icon: [{ url: '/favicon.png', sizes: '48x48' }, { url: '/icons/icon-192.png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' },
 };
 export const viewport: Viewport = {
