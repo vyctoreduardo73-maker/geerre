@@ -1,0 +1,54 @@
+# Implantação completa: aplicação + PostgreSQL + backup diário automático.
+# 1) Copie .env.example para .env e ajuste AUTH_SECRET, POSTGRES_PASSWORD e APP_URL
+# 2) docker compose up -d --build
+# 3) (opcional) dados de demonstração: docker compose --profile seed run --rm seed
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: visitas
+      POSTGRES_USER: visitas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visitas -d visitas"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://visitas:${POSTGRES_PASSWORD:-troque-esta-senha}@db:5432/visitas?schema=public
+    ports:
+      - "3000:3000"
+
+  # Backup diário em ./backups (os arquivos com mais de 30 dias são descartados)
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U visitas -d visitas --format=custom --no-owner -f /backups/visitas-$$(date +%Y%m%d-%H%M%S).dump; find /backups -name 'visitas-*.dump' -mtime +30 -delete; sleep 86400; done"]
+
+  # Executa uma única vez para criar dados de demonstração
+  seed:
+    profiles: ["seed"]
+    build: { context: ., target: build }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://visitas:${POSTGRES_PASSWORD:-troque-esta-senha}@db:5432/visitas?schema=public
+      APP_TIMEZONE: America/Sao_Paulo
+    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+
+volumes:
+  pgdata:
