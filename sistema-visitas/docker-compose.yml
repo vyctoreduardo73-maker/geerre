@@ -28,16 +28,36 @@ services:
     ports:
       - "3000:3000"
 
-  # Backup diário em ./backups (os arquivos com mais de 30 dias são descartados)
+  # Backup diário em ./backups (arquivos com mais de KEEP_DAYS dias são descartados).
+  # Para enviar também para fora do servidor, defina no .env RCLONE_REMOTE (e coloque a
+  # configuração do rclone em ./rclone/rclone.conf) ou BACKUP_S3_URI + credenciais AWS.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
     depends_on: [db]
     environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+      DATABASE_URL: postgresql://visitas:${POSTGRES_PASSWORD:-troque-esta-senha}@db:5432/visitas
+      KEEP_DAYS: ${KEEP_DAYS:-30}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      REMOTE_KEEP_DAYS: ${REMOTE_KEEP_DAYS:-90}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
     volumes:
       - ./backups:/backups
-    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U visitas -d visitas --format=custom --no-owner -f /backups/visitas-$$(date +%Y%m%d-%H%M%S).dump; find /backups -name 'visitas-*.dump' -mtime +30 -delete; sleep 86400; done"]
+      - ./scripts:/app/scripts:ro
+      - ./rclone:/config/rclone
+    entrypoint:
+      - sh
+      - -c
+      - |
+        [ -n "$$RCLONE_REMOTE" ] && apk add --no-cache rclone >/dev/null
+        [ -n "$$BACKUP_S3_URI" ] && apk add --no-cache aws-cli >/dev/null
+        [ -n "$$BACKUP_PASSPHRASE" ] && apk add --no-cache openssl >/dev/null
+        while true; do sh /app/scripts/backup.sh /backups || echo "Backup com erro"; sleep 86400; done
 
   # Executa uma única vez para criar dados de demonstração
   seed:

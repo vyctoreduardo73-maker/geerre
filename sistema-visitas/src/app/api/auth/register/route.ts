@@ -1,3 +1,4 @@
+import { isValidTimezone } from '@/lib/format';
 // Cadastro de nova empresa + administrador (multiempresa)
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
@@ -19,11 +20,13 @@ const schema = z.object({
 export const POST = route(async (req) => {
   if (process.env.ALLOW_SIGNUP !== 'true') throw new ApiError(403, 'O cadastro de novas empresas está desativado.');
   rateLimit(`register:${clientIp(req) ?? 'local'}`, 5, 60 * 60_000);
-  const d = schema.parse(await body(req));
+  const raw = await body(req);
+  const d = schema.parse(raw);
   if (await prisma.user.findUnique({ where: { email: d.email } })) throw new ApiError(409, 'Este e-mail já está em uso.');
   const passwordHash = await bcrypt.hash(d.password, 12);
   const user = await prisma.$transaction(async (tx) => {
-    const company = await tx.company.create({ data: { name: d.companyName } });
+    const tz = typeof raw?.timezone === 'string' && isValidTimezone(raw.timezone) ? raw.timezone : undefined;
+    const company = await tx.company.create({ data: { name: d.companyName, ...(tz ? { timezone: tz } : {}) } });
     const user = await tx.user.create({ data: { companyId: company.id, name: d.name, email: d.email, passwordHash, role: 'ADMIN' } });
     await tx.employee.create({ data: { companyId: company.id, userId: user.id, name: d.name, position: 'Administrador' } });
     return user;

@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, UserX, ShieldCheck, Shield, User } from 'lucide-react';
+import { Plus, Pencil, UserX, ShieldCheck, Shield, User, KeyRound, Copy, MessageCircle } from 'lucide-react';
 import { api, ClientError } from '@/lib/client';
 import { fDateTime } from '@/lib/dates';
 import { ROLE_LABEL } from '@/lib/constants';
-import { formatPhone } from '@/lib/validators';
+import { formatPhone, whatsappLink } from '@/lib/validators';
 import { useApp } from '@/components/app-context';
 import { ConfirmButton, Field, Loading, Modal, PageHeader, Spinner, useToast } from '@/components/ui';
 
@@ -23,7 +23,12 @@ export default function Usuarios() {
   const [edit, setEdit] = useState<(typeof EMPTY & { id?: string }) | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [resetLink, setResetLink] = useState<{ user: U; link: string } | null>(null);
   const load = () => api<U[]>('/api/users').then(setList);
+  const genLink = async (u: U) => {
+    try { const r = await api<{ link: string }>(`/api/users/${u.id}/reset-link`, { method: 'POST' }); setResetLink({ user: u, link: r.link }); }
+    catch (e) { toast('error', (e as ClientError).message); }
+  };
   useEffect(() => { load(); }, []);
 
   const openEdit = (u?: U) => {
@@ -71,7 +76,8 @@ export default function Usuarios() {
                   <td className="whitespace-nowrap text-xs text-slate-500">{u.lastLoginAt ? fDateTime(u.lastLoginAt) : 'Nunca'}</td>
                   <td>{u.active ? <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Ativo</span> : <span className="chip bg-slate-100 text-slate-500 dark:bg-slate-800">Inativo</span>}</td>
                   <td className="whitespace-nowrap text-right">
-                    <button className="btn-ghost p-2" onClick={() => openEdit(u)} aria-label={`Editar ${u.name}`}><Pencil className="h-4 w-4" /></button>
+                    <button className="btn-ghost p-2" onClick={() => openEdit(u)} aria-label={`Editar ${u.name}`} title="Editar"><Pencil className="h-4 w-4" /></button>
+                    {u.active && <button className="btn-ghost p-2" onClick={() => genLink(u)} aria-label={`Gerar link de redefinição de senha para ${u.name}`} title="Gerar link de redefinição de senha"><KeyRound className="h-4 w-4" /></button>}
                     {u.active && u.id !== me?.user.id && <ConfirmButton className="btn-ghost p-2 text-red-600" danger title="Desativar usuário" message={`Desativar ${u.name}? O acesso será bloqueado e o histórico mantido.`} confirmText="Desativar" onConfirm={() => deactivate(u)}><UserX className="h-4 w-4" /></ConfirmButton>}
                   </td>
                 </tr>
@@ -80,6 +86,17 @@ export default function Usuarios() {
           </table>
         </div>
       )}
+
+      <Modal open={!!resetLink} onClose={() => setResetLink(null)} title="Link de redefinição de senha" size="md"
+        footer={resetLink && <>
+          {whatsappLink(resetLink.user.employee?.phone) && <a className="btn bg-[#25d366] text-white hover:bg-[#1fb457]" target="_blank" rel="noreferrer" href={whatsappLink(resetLink.user.employee?.phone, `Olá, ${resetLink.user.name}! Use este link para criar sua nova senha no sistema de visitas (vale por 24 horas): ${resetLink.link}`)!}><MessageCircle className="h-4 w-4" />Enviar por WhatsApp</a>}
+          <button className="btn-primary" onClick={async () => { await navigator.clipboard.writeText(resetLink.link); toast('success', 'Link copiado.'); }}><Copy className="h-4 w-4" />Copiar link</button>
+        </>}>
+        {resetLink && <div className="space-y-3 text-sm">
+          <p>Envie este link para <b>{resetLink.user.name}</b>. Ele vale por <b>24 horas</b> e só pode ser usado uma vez. Links gerados antes deixam de valer.</p>
+          <input readOnly className="input font-mono text-xs" value={resetLink.link} onFocus={(e) => e.target.select()} aria-label="Link de redefinição" />
+        </div>}
+      </Modal>
 
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar usuário' : 'Novo usuário'} size="lg">
         {edit && (

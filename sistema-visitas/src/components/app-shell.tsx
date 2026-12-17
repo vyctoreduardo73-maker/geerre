@@ -9,6 +9,8 @@ import {
 import { useApp } from './app-context';
 import { ROLE_LABEL } from '@/lib/constants';
 import { api } from '@/lib/client';
+import { clearOfflineData, listQueue } from '@/lib/offline';
+import { OfflineSync } from './offline-sync';
 import { ChangePasswordModal } from './change-password';
 
 type Item = { href: string; label: string; icon: React.ElementType; roles?: ('ADMIN' | 'MANAGER' | 'EMPLOYEE')[]; employeeOnly?: boolean };
@@ -63,7 +65,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sections = NAV.map((s) => ({ ...s, items: s.items.filter(visible) })).filter((s) => s.items.length);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
-  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); router.replace('/login'); };
+  const logout = async () => {
+    const pending = me ? (await listQueue(me.user.id).catch(() => [])).length : 0;
+    if (pending && !window.confirm(`Há ${pending} ação(ões) feitas sem sinal que ainda não foram enviadas. Elas serão enviadas quando você entrar de novo. Sair mesmo assim?`)) return;
+    await api('/api/auth/logout', { method: 'POST' });
+    await clearOfflineData();
+    router.replace('/login');
+  };
 
   const bottom: Item[] = role === 'EMPLOYEE'
     ? [{ href: '/minha-agenda', label: 'Hoje', icon: Smartphone }, { href: '/agenda', label: 'Calendário', icon: CalendarDays }, { href: '/visitas', label: 'Visitas', icon: ClipboardList }, { href: '/notificacoes', label: 'Avisos', icon: Bell }]
@@ -154,7 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8"><OfflineSync />{children}</main>
 
       {/* Navegação inferior (celular) */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:hidden no-print">

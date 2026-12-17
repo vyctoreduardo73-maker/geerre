@@ -1,5 +1,5 @@
 'use client';
-import { api } from './client';
+import { api, ClientError } from './client';
 import { MAX_UPLOAD_BYTES } from './constants';
 
 // Reduz fotos grandes antes do envio (economiza dados móveis e espaço no banco)
@@ -23,7 +23,7 @@ export async function uploadFiles(appointmentId: string, files: File[]) {
   const form = new FormData();
   for (const f of files) {
     const c = await compressImage(f);
-    if (c.size > MAX_UPLOAD_BYTES) throw new Error(`"${f.name}" ultrapassa 10 MB.`);
+    if (c.size > MAX_UPLOAD_BYTES) throw new ClientError(`"${f.name}" ultrapassa 10 MB.`, 413);
     form.append('files', c);
   }
   return api(`/api/appointments/${appointmentId}/attachments`, { form });

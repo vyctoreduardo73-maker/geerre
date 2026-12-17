@@ -35,7 +35,8 @@ export async function findConflicts(companyId: string, employeeId: string, start
 export async function assertNoConflict(companyId: string, employeeId: string, startAt: Date, endAt: Date, ignoreId?: string) {
   const c = await findConflicts(companyId, employeeId, startAt, endAt, ignoreId);
   if (c.length) {
-    const list = c.map((x) => `#${x.code} ${x.client.name} (${fmtDateTime(x.startAt)}–${fmtTime(x.endAt)})`).join('; ');
+    const tz = (await prisma.company.findUnique({ where: { id: companyId }, select: { timezone: true } }))?.timezone;
+    const list = c.map((x) => `#${x.code} ${x.client.name} (${fmtDateTime(x.startAt, tz)}–${fmtTime(x.endAt, tz)})`).join('; ');
     throw new ApiError(409, `Conflito de horário: o funcionário já possui visita neste período: ${list}.`, { conflicts: c.map((x) => x.id) });
   }
 }

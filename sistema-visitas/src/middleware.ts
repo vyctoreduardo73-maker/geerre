@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, verifySession } from '@/lib/session';
 
-const PUBLIC = ['/login', '/cadastro', '/offline', '/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/cron'];
+const PUBLIC = ['/login', '/cadastro', '/offline', '/esqueci-senha', '/redefinir-senha', '/api/auth/forgot', '/api/auth/reset', '/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/cron'];
 const STAFF_ONLY = [/^\/dashboard/, /^\/clientes$/, /^\/clientes\/novo/, /^\/clientes\/[^/]+\/editar/, /^\/visitas\/nova/, /^\/visitas\/[^/]+\/editar/, /^\/funcionarios/, /^\/relatorios/];
 const ADMIN_ONLY = [/^\/usuarios/, /^\/configuracoes/, /^\/auditoria/];
 

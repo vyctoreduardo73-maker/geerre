@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
+import { cacheGet, cacheSet, isNetworkError } from '@/lib/offline';
 import { DEFAULT_COLORS, type ColorGroup } from '@/lib/constants';
 
 export type Me = {
@@ -14,7 +15,10 @@ const AppCtx = createContext<Ctx>({ me: null, refresh: async () => {}, colors: D
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
-  const refresh = useCallback(async () => { try { setMe(await api<Me>('/api/auth/me')); } catch { /* redirecionado */ } }, []);
+  const refresh = useCallback(async () => {
+    try { const m = await api<Me>('/api/auth/me'); setMe(m); cacheSet('me', m); }
+    catch (e) { if (isNetworkError(e)) { const c = cacheGet<Me>('me'); if (c) setMe(c.data); } /* 401: redirecionado */ }
+  }, []);
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 60_000); // atualiza contador de notificações

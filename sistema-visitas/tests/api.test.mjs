@@ -192,6 +192,67 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok((await other.post('/api/appointments', { ...base, startAt: iso(at(9, 6)), endAt: iso(at(9, 7)) })).status === 400, 'não agenda com cliente/funcionário de outra empresa');
   ok((await other.get(`/api/attachments/${up.data[0].id}`)).status === 404, 'não baixa anexo de outra empresa');
 
+  console.log('\n# Recuperação de senha');
+  ok((await anon.post('/api/auth/forgot', { email: aU.data.email })).status === 200, '"esqueci minha senha" responde');
+  ok((await anon.post('/api/auth/forgot', { email: `naoexiste${stamp}@x.com` })).status === 200, 'não revela se o e-mail existe');
+  ok((await carlos.post(`/api/users/${aU.data.id}/reset-link`)).status === 403, 'funcionário não gera link de redefinição');
+  const rl = await admin.post(`/api/users/${aU.data.id}/reset-link`);
+  ok(rl.status === 200 && rl.data.link.includes('/redefinir-senha?token='), 'admin gera link de redefinição');
+  const token = new URL(rl.data.link).searchParams.get('token');
+  ok((await anon.get(`/api/auth/reset?token=${token}`)).data?.email === aU.data.email, 'link válido mostra a conta');
+  ok((await anon.post('/api/auth/reset', { token, password: 'fraca' })).status === 400, 'rejeita senha fraca');
+  ok((await anon.post('/api/auth/reset', { token, password: 'Redefinida1' })).status === 200, 'redefine a senha pelo link');
+  ok((await anon.post('/api/auth/reset', { token, password: 'Outra12345' })).status === 400, 'link não pode ser usado duas vezes');
+  ok((await ana.get('/api/auth/me')).status === 401, 'sessões antigas são encerradas após redefinir');
+  ok(await ana.login(aU.data.email, 'Redefinida1'), 'entra com a nova senha');
+  ok((await anon.get('/api/auth/reset?token=' + 'x'.repeat(40))).status === 400, 'token inválido é rejeitado');
+
+  console.log('\n# Fuso horário da empresa');
+  const st = (await admin.get('/api/settings')).data.company;
+  ok(st.timezone === 'America/Sao_Paulo', 'fuso padrão é o de Brasília');
+  ok((await admin.put('/api/settings', { ...st, timezone: 'Lua/Base' })).status === 400, 'rejeita fuso inválido');
+  ok((await admin.put('/api/settings', { ...st, timezone: 'America/Manaus' })).status === 200, 'altera o fuso');
+  ok((await admin.get('/api/auth/me')).data.company.timezone === 'America/Manaus', 'fuso aparece na sessão');
+  await admin.put('/api/settings', { ...st, timezone: 'America/Sao_Paulo' });
+  const tzc = session();
+  await tzc.post('/api/auth/register', { companyName: 'Empresa Fuso', name: 'Dono Fuso', email: `fuso${stamp}@x.com`, password: 'Senha1234', timezone: 'America/Rio_Branco' });
+  ok((await tzc.get('/api/auth/me')).data?.company.timezone === 'America/Rio_Branco', 'cadastro usa o fuso do navegador');
+
+  console.log('\n# Notificações push');
+  const pi = (await ana.get('/api/push')).data;
+  ok(pi.enabled === !!process.env.VAPID_PUBLIC_KEY, 'informa se o push está configurado');
+  if (pi.enabled) {
+    ok(typeof pi.publicKey === 'string' && pi.publicKey.length > 40, 'entrega a chave pública');
+    const endpoint = `https://push.example.com/teste-${stamp}`;
+    ok((await ana.post('/api/push', { endpoint: 'http://inseguro.com/x', keys: { p256dh: 'a', auth: 'b' } })).status === 400, 'rejeita endereço sem HTTPS');
+    ok((await ana.post('/api/push', { endpoint, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } })).status === 200, 'registra o aparelho');
+    ok((await ana.get('/api/push')).data.devices === 1, 'aparelho fica vinculado ao usuário');
+    ok((await ana.post('/api/push', { test: true })).status === 200, 'envio de teste não derruba a API');
+    ok((await ana.post('/api/push', {})).status === 400, 'inscrição incompleta é rejeitada');
+  }
+
+  console.log('\n# Uso offline (ações enviadas depois)');
+  const off = await admin.post('/api/appointments', { ...base, employeeId: anaEmp.id, startAt: iso(at(0, 5, 10)), endAt: iso(at(0, 5, 40)) });
+  ok(off.status === 200, 'cria visita para teste offline');
+  const oid = off.data.id;
+  const twoHoursAgo = new Date(Date.now() - 2 * 3600_000);
+  ok((await ana.post(`/api/appointments/${oid}/action`, { action: 'confirm', occurredAt: iso(new Date(Date.now() + 3600_000)) })).status === 400, 'rejeita horário no futuro');
+  ok((await ana.post(`/api/appointments/${oid}/action`, { action: 'confirm', occurredAt: iso(new Date(Date.now() - 100 * 3600_000)) })).status === 400, 'rejeita ação com mais de 72h');
+  ok((await admin.post(`/api/appointments/${oid}/action`, { action: 'cancel', reason: 'teste', occurredAt: iso(twoHoursAgo) })).status === 400, 'cancelamento não aceita horário anterior');
+  ok((await ana.post(`/api/appointments/${oid}/action`, { action: 'start', geo: { latitude: -6.07, longitude: -49.9, accuracy: 10 }, occurredAt: iso(twoHoursAgo) })).status === 200, 'aceita início feito sem sinal');
+  ok((await ana.post(`/api/appointments/${oid}/action`, { action: 'finish', report: 'Feito sem sinal', result: 'SUCCESS', occurredAt: iso(new Date(Date.now() - 3600_000)) })).status === 200, 'aceita finalização feita sem sinal');
+  const od = (await admin.get(`/api/appointments/${oid}`)).data;
+  ok(Math.abs(new Date(od.execution.startedAt) - twoHoursAgo) < 1000, 'grava o horário real do início');
+  ok(od.execution.offlineSynced === true, 'visita marcada como sincronizada depois');
+  ok(od.history.some((h) => h.action.includes('(sem conexão)') && h.details?.registradoSemConexao), 'histórico indica que foi feito sem conexão');
+  ok(od.status === 'COMPLETED', 'status final correto');
+
+  console.log('\n# Localização de endereço');
+  ok((await carlos.get('/api/geocode?q=Rua+Teste+1+Parauapebas')).status === 403, 'funcionário não usa o localizador');
+  ok((await admin.get('/api/geocode?q=ab')).status === 400, 'exige endereço preenchido');
+  const gc = await admin.get('/api/geocode?q=' + encodeURIComponent('Avenida Paulista, 1000, São Paulo, SP'));
+  ok(gc.status === 200 ? Math.abs(gc.data.lat + 23.56) < 0.1 : [404, 503].includes(gc.status) && !!gc.data.error, `localiza endereço ou explica a falha (${gc.status})`);
+
   console.log('\n# Auditoria e backup');
   const aud = (await admin.get('/api/audit')).data;
   ok(aud.total > 0 && aud.items.some((l) => l.action === 'LOGIN'), 'auditoria registra logins e alterações');

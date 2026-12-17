@@ -11,6 +11,7 @@ import { api, ClientError } from '@/lib/client';
 import { fDateTime, fTime, fLong, toDateInput, toTimeInput, combine, fDate } from '@/lib/dates';
 import { getPosition } from '@/lib/geo';
 import { ACCEPT, uploadFiles } from '@/lib/upload';
+import { OFFLINE_STATUS, cacheGet, cacheSet, fieldAction, isNetworkError, listQueue } from '@/lib/offline';
 import { RESULT_LABEL, STATUS_LABEL, type Status } from '@/lib/constants';
 import { clientAddress, formatPhone, mapsLink, whatsappLink } from '@/lib/validators';
 import { useApp } from '@/components/app-context';
@@ -39,8 +40,34 @@ export default function VisitaPage({ params }: { params: Promise<{ id: string }>
   const [modal, setModal] = useState<ModalKind>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(() => api<Appt>(`/api/appointments/${id}`).then(setA).catch((e) => setError(e.message)), [id]);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [queued, setQueued] = useState(0);
+  // Sem sinal: mostra a última versão salva no aparelho, com as ações ainda na fila aplicadas
+  const applyQueue = useCallback(async (x: Appt) => {
+    const q = me ? (await listQueue(me.user.id).catch(() => [])).filter((i) => i.appointmentId === id) : [];
+    setQueued(q.length);
+    let st = x.status;
+    for (const i of q) if (OFFLINE_STATUS[i.action]) st = OFFLINE_STATUS[i.action] as Status;
+    return st === x.status ? x : { ...x, status: st };
+  }, [id, me]);
+  const load = useCallback(async () => {
+    try {
+      const x = await api<Appt>(`/api/appointments/${id}`);
+      cacheSet(`appt:${id}`, x);
+      setSavedAt(null);
+      setA(await applyQueue(x));
+    } catch (e) {
+      const c = isNetworkError(e) ? cacheGet<Appt>(`appt:${id}`) : null;
+      if (c) { setSavedAt(c.at); setA(await applyQueue(c.data)); }
+      else setError(isNetworkError(e) ? 'Sem conexão e esta visita ainda não foi aberta neste aparelho.' : (e as Error).message);
+    }
+  }, [id, applyQueue]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener('offline-synced', load);
+    window.addEventListener('offline-queue-change', load);
+    return () => { window.removeEventListener('offline-synced', load); window.removeEventListener('offline-queue-change', load); };
+  }, [load]);
   // Atalhos vindos da tela "Minha agenda": ?acao=finalizar | ocorrencia
   const sp = useSearchParams();
   useEffect(() => {
@@ -61,9 +88,17 @@ export default function VisitaPage({ params }: { params: Promise<{ id: string }>
   const maps = mapsLink(address, a.client.latitude, a.client.longitude);
   const wa = whatsappLink(a.client.whatsapp || a.client.phone, `Olá! Aqui é ${me.user.name}, sobre a visita agendada para ${fDateTime(a.startAt)}.`);
 
-  const act = async (action: string, extra: Record<string, unknown> = {}, ok = 'Atualizado.') => {
+  const FIELD: Record<string, string> = { confirm: 'Confirmar presença', depart: 'A caminho', start: 'Iniciar visita', finish: 'Finalizar visita', not_done: 'Não realizada', note: 'Ocorrência' };
+  const act = async (action: string, extra: Record<string, unknown> = {}, ok = 'Atualizado.', files: File[] = []) => {
     setBusy(action);
     try {
+      if (FIELD[action]) {
+        const r = await fieldAction({ userId: me.user.id, appointmentId: id, action, payload: extra, files, label: `#${a.code} ${a.client.name} — ${FIELD[action]}` });
+        toast(r === 'sent' ? 'success' : 'info', r === 'sent' ? ok : 'Sem conexão: ação salva no aparelho. Será enviada quando o sinal voltar.');
+        setModal(null);
+        await load();
+        return true;
+      }
       const r = await api<{ id?: string }>(`/api/appointments/${id}/action`, { body: { action, ...extra } });
       toast('success', ok);
       setModal(null);
@@ -110,6 +145,12 @@ export default function VisitaPage({ params }: { params: Promise<{ id: string }>
   const ex = a.execution;
   return (
     <div className="space-y-6">
+      {(savedAt || queued > 0) && (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="offline-visit">
+          {savedAt && <>Mostrando os dados salvos no aparelho em {fDateTime(savedAt)}. </>}
+          {queued > 0 && <>{queued} {queued === 1 ? 'ação desta visita aguarda' : 'ações desta visita aguardam'} envio.</>}
+        </p>
+      )}
       <div>
         <button onClick={() => router.back()} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"><ArrowLeft className="h-4 w-4" />Voltar</button>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -201,9 +242,8 @@ export default function VisitaPage({ params }: { params: Promise<{ id: string }>
 
       {/* --- Modais de ação --- */}
       <FinishModal open={modal === 'finish'} onClose={() => setModal(null)} onSubmit={async (d, files) => {
-        if (files.length) { try { await uploadFiles(id, files); } catch (e) { toast('error', (e as Error).message); return; } }
         const geo = await getPosition(6000);
-        await act('finish', { ...d, geo }, 'Visita finalizada!');
+        await act('finish', { ...d, geo }, 'Visita finalizada!', files);
       }} />
       <ReasonModal open={modal === 'not_done'} onClose={() => setModal(null)} title="Visita não realizada" label="Motivo" placeholder="Ex.: cliente ausente, endereço não localizado..." busy={busy === 'not_done'} onSubmit={(reason) => act('not_done', { reason }, 'Registrado como não realizada.')} />
       <ReasonModal open={modal === 'cancel'} onClose={() => setModal(null)} title="Cancelar visita" label="Motivo do cancelamento" danger busy={busy === 'cancel'} onSubmit={(reason) => act('cancel', { reason }, 'Visita cancelada.')} />

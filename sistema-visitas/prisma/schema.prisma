@@ -54,6 +54,7 @@ model Company {
   reminderOffsets   Int[]    @default([1440, 120, 30]) // minutos antes da visita
   notifyEmail       Boolean  @default(false)
   notifyWhatsapp    Boolean  @default(false)
+  timezone          String   @default("America/Sao_Paulo")
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -86,8 +87,37 @@ model User {
   attachments   Attachment[]
   auditLogs     AuditLog[]
   createdAppointments Appointment[] @relation("AppointmentCreatedBy")
+  resetTokens       PasswordResetToken[]
+  pushSubscriptions PushSubscription[]
 
   @@index([companyId])
+}
+
+// Tokens de redefinição de senha (guardados como hash SHA-256, uso único)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Inscrições de notificação push (um registro por aparelho/navegador)
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 // Funcionários (quem realiza as visitas). Pode ou não estar ligado a um usuário.
@@ -199,6 +229,7 @@ model Visit {
   needsReturn     Boolean     @default(false)
   returnNotes     String?
   notDoneReason   String?
+  offlineSynced   Boolean     @default(false) // alguma etapa foi registrada sem internet e sincronizada depois
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 }

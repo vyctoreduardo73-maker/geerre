@@ -6,6 +6,7 @@ import { api } from '@/lib/client';
 import { relative, fDateTime } from '@/lib/dates';
 import { useApp } from '@/components/app-context';
 import { EmptyState, Loading, PageHeader } from '@/components/ui';
+import { PushToggle } from '@/components/push-toggle';
 
 type N = { id: string; type: string; title: string; message: string; readAt: string | null; createdAt: string; appointmentId: string | null; emailStatus: string | null; whatsappStatus: string | null };
 const ICON: Record<string, [React.ElementType, string]> = {
@@ -28,6 +29,7 @@ export default function Notificacoes() {
         <label className="btn-ghost cursor-pointer"><input type="checkbox" className="accent-brand-600" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />Somente não lidas</label>
         <button className="btn-secondary" onClick={markAll}><CheckCheck className="h-4 w-4" />Marcar todas como lidas</button>
       </>} />
+      <PushToggle />
       {!items ? <Loading /> : !items.length ? <div className="card"><EmptyState icon={Bell} title="Nenhuma notificação" /></div> : (
         <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           {items.map((n) => {

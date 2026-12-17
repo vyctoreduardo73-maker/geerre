@@ -11,7 +11,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log(c ? '  ✔' : '  ✘', m
 const errors = [];
 const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`[${tag}] ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !/viacep|maps\.google|Failed to load resource/.test(m.text())) errors.push(`[${tag}] ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/viacep|maps\.google|Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch RSC payload/.test(m.text())) errors.push(`[${tag}] ${m.text()}`); });
 };
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
 
@@ -144,6 +144,13 @@ const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, ful
     created = r.ok();
   }
   ok(created, 'cria visita de hoje para o teste no celular');
+  // Segunda visita, para o teste sem sinal
+  let offlineId = null;
+  for (let k = 0; k < 40 && !offlineId; k++) {
+    const st = new Date(); st.setHours(0, 0, 0, 0); st.setMinutes(k * 30 + 20);
+    const r = await page.request.post(BASE + '/api/appointments', { data: { clientId: cli.id, employeeId: carlos.id, startAt: st.toISOString(), endAt: new Date(+st + 5 * 60000).toISOString(), type: 'Visita técnica', address: 'Rua Teste, 1 - Parauapebas/PA', subject: 'Visita sem sinal (UI)' } });
+    if (r.ok()) offlineId = (await r.json()).id;
+  }
   await ctx.close();
 
   console.log('\n# Celular — funcionário');
@@ -182,6 +189,43 @@ const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, ful
     ok(true, 'finaliza visita pelo celular');
     await shot(mp, '23-mobile-concluida');
   } else ok(false, 'havia visita para iniciar hoje');
+
+  console.log('\n# Celular — sem sinal');
+  if (offlineId) {
+    // abre as telas com sinal (ficam salvas no aparelho)
+    await mp.goto(BASE + '/minha-agenda');
+    await mp.evaluate(() => navigator.serviceWorker.ready);
+    await mp.reload();
+    await mp.getByText('Minha agenda de hoje').waitFor();
+    await mp.goto(BASE + `/visitas/${offlineId}`);
+    await mp.getByText('Visita sem sinal (UI)').first().waitFor();
+    ok(await mp.evaluate(() => !!navigator.serviceWorker.controller), 'app instalado controla as páginas (service worker)');
+    await m.setOffline(true);
+    await mp.goto(BASE + '/minha-agenda');
+    await mp.getByTestId('offline-agenda').waitFor({ timeout: 10000 });
+    ok(true, 'sem sinal: agenda abre com os dados salvos');
+    await shot(mp, '26-offline-agenda');
+    await mp.goto(BASE + `/visitas/${offlineId}`);
+    await mp.getByTestId('offline-visit').waitFor({ timeout: 10000 });
+    ok(true, 'sem sinal: visita abre com os dados salvos');
+    await mp.click('button:has-text("Iniciar visita")');
+    await mp.getByText('ação salva no aparelho').first().waitFor({ timeout: 15000 });
+    ok(await mp.getByText('Em andamento').first().isVisible(), 'inicia a visita sem sinal (fica na fila)');
+    await mp.click('button:has-text("Finalizar visita")');
+    await mp.getByRole('dialog').waitFor();
+    await mp.locator('[role=dialog] textarea').first().fill('Visita feita em área sem sinal.');
+    await mp.click('[role=dialog] button:has-text("Concluir visita")');
+    await mp.getByTestId('offline-banner').getByText('2 ações aguardando').waitFor({ timeout: 10000 });
+    ok(true, 'finaliza sem sinal: 2 ações aguardando envio');
+    await shot(mp, '27-offline-fila');
+    await m.setOffline(false);
+    await mp.getByText('feitas sem sinal foram enviadas').first().waitFor({ timeout: 40000 });
+    ok(true, 'sinal volta: ações enviadas automaticamente');
+    const sv = await (await mp.request.get(BASE + `/api/appointments/${offlineId}`)).json();
+    ok(sv.status === 'COMPLETED' && sv.execution.offlineSynced && sv.history.some((h) => h.action.includes('sem conexão')), 'servidor registra a visita concluída, com horário real e indicação "sem conexão"');
+    await mp.getByText('Execução da visita').waitFor({ timeout: 10000 });
+    await shot(mp, '28-offline-sincronizado');
+  } else ok(false, 'havia visita para o teste sem sinal');
 
   await mp.goto(BASE + '/agenda');
   await mp.waitForTimeout(800);

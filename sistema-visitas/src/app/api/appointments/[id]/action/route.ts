@@ -18,6 +18,11 @@ const geo = z.object({
   accuracy: z.number().nullable().optional(),
 }).optional().nullable();
 
+// Horário real da ação, enviado quando o celular estava sem sinal e sincronizou depois
+const occurredAt = z.coerce.date().optional().nullable();
+const FIELD_ACTIONS = ['confirm', 'depart', 'start', 'finish', 'not_done', 'note'];
+const MAX_OFFLINE_MS = 72 * 3600_000;
+
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm') }),
   z.object({ action: z.literal('depart') }),
@@ -56,10 +61,22 @@ function assertFrom(cur: Status, allowed: Status[], what: string) {
 export const POST = route<Ctx>(async (req, { params }) => {
   const u = await requireUser();
   const { id } = await params;
-  const d = schema.parse(await body(req));
+  const raw = await body(req);
+  const d = schema.parse(raw);
   const a = await getAppointmentOr404(u, id);
   const cur = a.status as Status;
-  const now = new Date();
+  const serverNow = new Date();
+  let now = serverNow;
+  let offline = false;
+  if (raw && typeof raw === 'object' && 'occurredAt' in raw && raw.occurredAt != null) {
+    if (!FIELD_ACTIONS.includes(d.action)) throw new ApiError(400, 'Esta ação não pode ser registrada com horário anterior.');
+    const t = occurredAt.parse(raw.occurredAt)!;
+    if (Number.isNaN(t.getTime())) throw new ApiError(400, 'Horário da ação inválido.');
+    if (t.getTime() > serverNow.getTime() + 2 * 60_000) throw new ApiError(400, 'O horário da ação não pode estar no futuro.');
+    if (t.getTime() < serverNow.getTime() - MAX_OFFLINE_MS) throw new ApiError(400, 'Ação registrada sem conexão há mais de 72 horas. Peça ao gestor para lançar manualmente.');
+    now = t > serverNow ? serverNow : t;
+    offline = true;
+  }
   let notify: NotifyType | null = null;
   let notifyExtra: string | undefined;
   let result: unknown = { ok: true };
@@ -67,8 +84,10 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const setStatus = async (to: VisitStatus, action: string, details?: unknown, visitData?: Record<string, unknown>, apptData?: Record<string, unknown>) => {
     await prisma.$transaction(async (tx) => {
       await tx.appointment.update({ where: { id }, data: { status: to, ...(apptData ?? {}) } });
-      if (visitData) await tx.visit.upsert({ where: { appointmentId: id }, create: { appointmentId: id, ...visitData }, update: visitData });
-      await addHistory(tx, u, id, action, { from: a.status, to, details });
+      const vd = visitData && offline ? { ...visitData, offlineSynced: true } : visitData;
+      if (vd) await tx.visit.upsert({ where: { appointmentId: id }, create: { appointmentId: id, ...vd }, update: vd });
+      const det = offline ? { ...((details as object) ?? {}), registradoSemConexao: true, horarioReal: now.toISOString(), sincronizadoEm: serverNow.toISOString() } : details;
+      await addHistory(tx, u, id, offline ? `${action} (sem conexão)` : action, { from: a.status, to, details: det });
     });
   };
 
@@ -144,7 +163,8 @@ export const POST = route<Ctx>(async (req, { params }) => {
         });
       });
       notify = 'RESCHEDULED';
-      notifyExtra = `De ${fmtDateTime(a.startAt)} para ${fmtDateTime(d.startAt)}`;
+      const tz = (await prisma.company.findUnique({ where: { id: u.companyId }, select: { timezone: true } }))?.timezone;
+      notifyExtra = `De ${fmtDateTime(a.startAt, tz)} para ${fmtDateTime(d.startAt, tz)}`;
       break;
     }
 
@@ -182,7 +202,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
     case 'note':
       assertOwnerOrStaff(u, a.employeeId);
-      await prisma.$transaction((tx) => addHistory(tx, u, id, 'Ocorrência registrada', { details: { texto: d.text } }));
+      await prisma.$transaction((tx) => addHistory(tx, u, id, offline ? 'Ocorrência registrada (sem conexão)' : 'Ocorrência registrada', { details: offline ? { texto: d.text, registradoSemConexao: true, horarioReal: now.toISOString() } : { texto: d.text } }));
       break;
   }
 

@@ -5,7 +5,7 @@ import { fmtTime } from './format';
 
 export async function runReminders(now = new Date()) {
   let sent = 0;
-  const companies = await prisma.company.findMany({ select: { id: true, reminderOffsets: true } });
+  const companies = await prisma.company.findMany({ select: { id: true, reminderOffsets: true, timezone: true } });
   for (const c of companies) {
     const maxOffset = Math.max(0, ...c.reminderOffsets);
     const upcoming = await prisma.appointment.findMany({
@@ -22,7 +22,7 @@ export async function runReminders(now = new Date()) {
       const kind = `REMINDER_${due}`;
       const created = await prisma.reminderLog.create({ data: { appointmentId: a.id, kind } }).then(() => true).catch(() => false);
       if (created) {
-        await notifyAppointment(a.id, 'REMINDER', { extra: `Começa às ${fmtTime(a.startAt)}` });
+        await notifyAppointment(a.id, 'REMINDER', { extra: `Começa às ${fmtTime(a.startAt, c.timezone)}` });
         sent++;
       }
     }

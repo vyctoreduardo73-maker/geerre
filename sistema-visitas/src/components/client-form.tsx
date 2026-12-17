@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Save, Search } from 'lucide-react';
+import { Save, Search, MapPinned, LocateFixed } from 'lucide-react';
+import { getPosition } from '@/lib/geo';
 import { api, ClientError } from '@/lib/client';
 import { Field, Spinner, useToast } from './ui';
 import { UF } from '@/lib/constants';
@@ -50,6 +51,28 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDat
       setErr((e) => ({ ...e, zipCode: '' }));
       setF((s) => ({ ...s, state: r.uf || s.state, city: r.localidade || s.city, district: r.bairro || s.district, street: r.logradouro || s.street }));
     } catch { /* sem internet: preenchimento manual */ } finally { setCepBusy(false); }
+  };
+
+  // Coordenadas a partir do endereço, ou da posição atual do aparelho (quando estiver no cliente)
+  const [geoBusy, setGeoBusy] = useState<'' | 'addr' | 'gps'>('');
+  const [geoMsg, setGeoMsg] = useState('');
+  const geocode = async () => {
+    const q = [v('street') && `${v('street')}${v('number') ? ', ' + v('number') : ''}`, v('district'), v('city'), v('state'), onlyDigits(v('zipCode')).length === 8 ? formatCEP(v('zipCode')) : ''].filter(Boolean).join(', ');
+    if (!v('city') || !v('street')) { setGeoMsg('Preencha ao menos rua e cidade.'); return; }
+    setGeoBusy('addr'); setGeoMsg('');
+    try {
+      const r = await api<{ lat: number; lon: number; label: string }>(`/api/geocode?q=${encodeURIComponent(q)}`);
+      setF((s) => ({ ...s, latitude: String(r.lat), longitude: String(r.lon) }));
+      setGeoMsg(`Localizado: ${r.label}`);
+    } catch (e) { setGeoMsg((e as Error).message); } finally { setGeoBusy(''); }
+  };
+  const useGps = async () => {
+    setGeoBusy('gps'); setGeoMsg('');
+    const g = await getPosition(10000);
+    setGeoBusy('');
+    if (!g) { setGeoMsg('Não foi possível obter a localização. Verifique a permissão de GPS.'); return; }
+    setF((s) => ({ ...s, latitude: g.latitude.toFixed(6), longitude: g.longitude.toFixed(6) }));
+    setGeoMsg(`Localização atual registrada (precisão de ~${Math.round(g.accuracy ?? 0)} m).`);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -104,6 +127,11 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDat
           <Field label="Referência do endereço" error={err.reference} className="sm:col-span-3"><input className="input" value={v('reference')} onChange={set('reference')} /></Field>
           <Field label="Latitude (opcional)" error={err.latitude} className="sm:col-span-3"><input className="input" inputMode="decimal" value={v('latitude')} onChange={set('latitude')} placeholder="-6.0679" /></Field>
           <Field label="Longitude (opcional)" error={err.longitude} className="sm:col-span-3"><input className="input" inputMode="decimal" value={v('longitude')} onChange={set('longitude')} placeholder="-49.9022" /></Field>
+          <div className="flex flex-col gap-2 sm:col-span-6 sm:flex-row sm:items-center">
+            <button type="button" className="btn-secondary" onClick={geocode} disabled={!!geoBusy}>{geoBusy === 'addr' ? <Spinner className="h-4 w-4" /> : <MapPinned className="h-4 w-4" />}Localizar endereço no mapa</button>
+            <button type="button" className="btn-secondary" onClick={useGps} disabled={!!geoBusy}>{geoBusy === 'gps' ? <Spinner className="h-4 w-4" /> : <LocateFixed className="h-4 w-4" />}Usar minha localização atual</button>
+            {geoMsg && <p className="text-xs text-slate-500 dark:text-slate-400" data-testid="geo-msg">{geoMsg}</p>}
+          </div>
         </div>
       </section>
       <section className="card p-5">

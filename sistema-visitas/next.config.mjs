@@ -2,7 +2,7 @@
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
-  serverExternalPackages: ['@prisma/client', 'bcryptjs', 'nodemailer', 'exceljs'],
+  serverExternalPackages: ['web-push', '@prisma/client', 'bcryptjs', 'nodemailer', 'exceljs'],
   experimental: { serverActions: { bodySizeLimit: '12mb' } },
   async headers() {
     return [

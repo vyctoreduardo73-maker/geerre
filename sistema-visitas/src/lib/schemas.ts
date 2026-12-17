@@ -70,4 +70,5 @@ export const settingsSchema = z.object({
   reminderOffsets: z.array(z.coerce.number().int().min(5).max(7 * 24 * 60)).max(6),
   notifyEmail: z.boolean(),
   notifyWhatsapp: z.boolean(),
+  timezone: z.string().refine((tz) => { try { new Intl.DateTimeFormat('pt-BR', { timeZone: tz }); return true; } catch { return false; } }, 'Fuso horário inválido.'),
 });

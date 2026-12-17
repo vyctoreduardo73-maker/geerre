@@ -15,7 +15,7 @@ export default function Cadastro() {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr({}); setMsg('');
-    try { await api('/api/auth/register', { body: f }); router.replace('/configuracoes'); }
+    try { await api('/api/auth/register', { body: { ...f, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); router.replace('/configuracoes'); }
     catch (e) { if (e instanceof ClientError) { setErr(e.fields ?? {}); setMsg(e.message); } setBusy(false); }
   };
   return (

@@ -1,6 +1,7 @@
 // Criação de notificações internas + envio opcional por e-mail/WhatsApp
 import { prisma } from './prisma';
 import { sendEmail, sendWhatsapp } from './channels';
+import { sendPush } from './push';
 import { fmtDateTime } from './format';
 
 export type NotifyType = 'NEW' | 'UPDATED' | 'RESCHEDULED' | 'CANCELED' | 'REMINDER' | 'LATE' | 'COMPLETED' | 'NOT_DONE' | 'RESCHEDULE_REQUEST' | 'STARTED';
@@ -41,15 +42,16 @@ export async function notifyAppointment(appointmentId: string, type: NotifyType,
     if (!recipients.size) return;
 
     const title = TITLES[type];
-    const message = `#${a.code} • ${a.client.name} • ${fmtDateTime(a.startAt)} • ${a.type} • Responsável: ${a.employee.name}${opts.extra ? ` • ${opts.extra}` : ''}`;
+    const message = `#${a.code} • ${a.client.name} • ${fmtDateTime(a.startAt, a.company.timezone)} • ${a.type} • Responsável: ${a.employee.name}${opts.extra ? ` • ${opts.extra}` : ''}`;
     const link = `${process.env.APP_URL || ''}/visitas/${a.id}`;
 
     for (const r of recipients.values()) {
       const n = await prisma.notification.create({ data: { companyId: a.companyId, userId: r.id, appointmentId: a.id, type, title, message } });
       // Envio externo em segundo plano
+      void sendPush(r.id, { title, body: message, url: `/visitas/${a.id}`, tag: `${type}-${a.id}` }).catch(() => {});
       void (async () => {
         const emailStatus = a.company.notifyEmail ? await sendEmail(r.email, `${title} - ${a.company.name}`, `${message}\n\nAcesse: ${link}`) : 'SKIPPED';
-        const whatsappStatus = a.company.notifyWhatsapp ? await sendWhatsapp(r.phone, `*${title}*\n${message}\n${link}`) : 'SKIPPED';
+        const whatsappStatus = a.company.notifyWhatsapp ? await sendWhatsapp(r.phone, { title: `${title} - ${a.company.name}`, message, link }) : 'SKIPPED';
         await prisma.notification.update({ where: { id: n.id }, data: { emailStatus, whatsappStatus } }).catch(() => {});
       })();
     }

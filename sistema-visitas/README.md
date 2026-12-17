@@ -26,6 +26,11 @@ Sistema web completo para agendar, executar e acompanhar visitas de campo. Funci
 - **Usuários e permissões**: Administrador, Gerente e Funcionário (detalhes abaixo).
 - **Histórico e auditoria**: cada visita tem uma linha do tempo permanente (quem criou, alterou, reagendou, cancelou, iniciou ou finalizou, com o que mudou), e há um log de auditoria geral com logins, cadastros, configurações, anexos e exportações, incluindo o IP de origem.
 - **Configurações**: nome, logotipo, contatos, horário de funcionamento, dias de atendimento, duração padrão, tipos de visita, cores dos status, antecedência dos lembretes, canais de notificação e exportação de backup.
+- **Uso em campo sem sinal**: a agenda do dia e as visitas já abertas continuam acessíveis sem internet. Iniciar, finalizar (com fotos), confirmar, "a caminho", não realizada e ocorrências ficam guardados no celular e são enviados sozinhos quando o sinal volta, **com o horário real** em que aconteceram (até 72 h). O histórico indica "(sem conexão)". Se o servidor recusar alguma ação (ex.: o gestor cancelou a visita nesse meio tempo), o funcionário vê o aviso.
+- **Notificações push no celular**: com o app instalado, o funcionário ativa em Notificações (ou no cartão da Minha agenda) e recebe avisos de novas visitas, alterações e lembretes mesmo com o app fechado.
+- **Recuperação de senha**: "Esqueci minha senha" no login envia um link por e-mail (válido por 1 h). Sem e-mail configurado, o administrador gera o link em Usuários (ícone de chave, válido por 24 h) e envia pelo WhatsApp.
+- **Localização do cliente**: botões "Localizar endereço no mapa" (OpenStreetMap) e "Usar minha localização atual" (GPS) preenchem latitude e longitude no cadastro.
+- **Fuso horário por empresa**: definido em Configurações (o cadastro de empresa já usa o fuso do navegador). Lembretes, e-mails e WhatsApp mostram o horário no fuso da empresa.
 - **Multiempresa**: todos os dados são separados por empresa (`companyId`). Novas empresas podem se cadastrar em `/cadastro` (desative com `ALLOW_SIGNUP=false`).
 
 ### Permissões
@@ -128,8 +133,13 @@ Use um gerenciador de processos (PM2 ou systemd) para manter o serviço ativo.
 
 ## Backup
 
-- **Automático (Docker)**: o serviço `backup` grava um `pg_dump` por dia em `./backups` e mantém 30 dias.
+- **Automático (Docker)**: o serviço `backup` executa `scripts/backup.sh` uma vez por dia, grava em `./backups` e mantém `KEEP_DAYS` dias (padrão 30).
 - **Manual / cron**: `./scripts/backup.sh /caminho/destino` (usa o `DATABASE_URL` do `.env`). Para restaurar: `./scripts/restore.sh arquivo.dump`.
+- **Cópia fora do servidor** (recomendado; se o servidor for perdido, o backup continua salvo):
+  - **Google Drive, Dropbox, OneDrive, S3, Backblaze etc.**: configure o [rclone](https://rclone.org) (`rclone config`), copie o `rclone.conf` para `./rclone/rclone.conf` e defina `RCLONE_REMOTE="nome-do-remoto:pasta"` no `.env`. Os arquivos no destino são mantidos por `REMOTE_KEEP_DAYS` dias (padrão 90).
+  - **Amazon S3 (AWS CLI)**: defina `BACKUP_S3_URI="s3://bucket/pasta"`, `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`.
+  - **Criptografia**: defina `BACKUP_PASSPHRASE` para gerar `.dump.enc` (AES-256). Guarde essa senha em local seguro: sem ela o backup não pode ser restaurado. O `restore.sh` descriptografa automaticamente quando `BACKUP_PASSPHRASE` está definida.
+  - Se o envio falhar, o script termina com erro (o arquivo local é mantido), para que o cron ou o monitoramento avise.
 - **Pela interface**: Configurações → Exportar dados (JSON com todos os dados da empresa).
 
 ## Lembretes e notificações externas
@@ -137,7 +147,8 @@ Use um gerenciador de processos (PM2 ou systemd) para manter o serviço ativo.
 O servidor verifica lembretes e atrasos a cada `REMINDER_INTERVAL_SECONDS` (padrão: 60 s). Em ambientes sem processo contínuo (serverless), desative com `0` e chame `GET /api/cron/lembretes` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` a cada minuto.
 
 - **E-mail**: preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`, e ative "Enviar por e-mail" em Configurações.
-- **WhatsApp**: preencha `WHATSAPP_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID` (Meta WhatsApp Cloud API) e ative em Configurações. As mensagens vão para o telefone cadastrado do funcionário. Para mensagens fora da janela de 24 h, a Meta exige modelos aprovados; adapte `src/lib/channels.ts` se necessário.
+- **WhatsApp**: preencha `WHATSAPP_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID` (Meta WhatsApp Cloud API) e ative em Configurações. As mensagens vão para o telefone cadastrado do funcionário. Para mensagens fora da janela de 24 h, a Meta exige **modelos aprovados**: crie no WhatsApp Manager um modelo com 3 variáveis no corpo (`{{1}}` título, `{{2}}` detalhes da visita, `{{3}}` link), por exemplo "*{{1}}*\n{{2}}\nDetalhes: {{3}}", e informe o nome em `WHATSAPP_TEMPLATE` (idioma em `WHATSAPP_TEMPLATE_LANG`, padrão `pt_BR`). Sem modelo, é enviada mensagem de texto comum.
+- **Push no celular**: gere as chaves com `npx web-push generate-vapid-keys` e preencha `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (`mailto:` de contato). Exige HTTPS. No iPhone (iOS 16.4+), o app precisa ser adicionado à tela de início antes de ativar.
 
 ## Segurança
 
@@ -161,7 +172,7 @@ npm run test:api
 npm run test:ui
 ```
 
-`test:api` cobre 94 verificações (autenticação, validação, conflitos, permissões, fluxo completo de execução, reagendamento, lembretes, relatórios, usuários, sessões, separação por empresa, auditoria e backup). `test:ui` usa o Playwright no desktop e no celular e salva capturas em `tests/screens/`.
+`test:api` cobre 130 verificações (autenticação, validação, conflitos, permissões, fluxo completo de execução, reagendamento, lembretes, relatórios, usuários, sessões, separação por empresa, recuperação de senha, fuso horário, push, ações enviadas sem sinal, localização, auditoria e backup). `test:ui` usa o Playwright no desktop e no celular (incluindo o uso sem sinal e a sincronização) e salva capturas em `tests/screens/`.
 
 ## Estrutura
 

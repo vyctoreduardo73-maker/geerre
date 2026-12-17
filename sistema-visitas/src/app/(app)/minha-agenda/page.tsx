@@ -8,6 +8,8 @@ import { fTime, fLong, fmt } from '@/lib/dates';
 import { getPosition } from '@/lib/geo';
 import { mapsLink } from '@/lib/validators';
 import { useApp } from '@/components/app-context';
+import { PushToggle } from '@/components/push-toggle';
+import { OFFLINE_STATUS, cacheGet, cacheSet, fieldAction, isNetworkError, listQueue } from '@/lib/offline';
 import { EmptyState, Loading, Spinner, StatusBadge, useToast } from '@/components/ui';
 
 type Ev = { id: string; code: number; startAt: string; endAt: string; status: string; type: string; subject: string; address: string; client: { name: string; phone: string | null; whatsapp: string | null }; employee: { id: string; name: string; color: string } };
@@ -19,21 +21,45 @@ export default function MinhaAgenda() {
   const [today, setToday] = useState<Ev[] | null>(null);
   const [next, setNext] = useState<Ev[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!me?.user.employeeId) return;
-    const t0 = startOfDay(new Date());
-    const base = { employeeId: me.user.employeeId };
-    const [a, b] = await Promise.all([
-      api<Ev[]>('/api/appointments' + qs({ ...base, from: t0.toISOString(), to: addDays(t0, 1).toISOString() })),
-      api<Ev[]>('/api/appointments' + qs({ ...base, from: addDays(t0, 1).toISOString(), to: addDays(t0, 15).toISOString(), status: 'SCHEDULED,CONFIRMED,RESCHEDULED' })),
-    ]);
-    // inclui visitas atrasadas de dias anteriores ainda não iniciadas
-    const late = await api<Ev[]>('/api/appointments' + qs({ ...base, status: 'LATE,EN_ROUTE,IN_PROGRESS', to: t0.toISOString() }));
-    setToday([...late, ...a]);
-    setNext(b);
-  }, [me]);
-  useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
+    const key = `agenda:${me.user.id}`;
+    let data: { today: Ev[]; next: Ev[] };
+    try {
+      const t0 = startOfDay(new Date());
+      const base = { employeeId: me.user.employeeId };
+      const [a, b] = await Promise.all([
+        api<Ev[]>('/api/appointments' + qs({ ...base, from: t0.toISOString(), to: addDays(t0, 1).toISOString() })),
+        api<Ev[]>('/api/appointments' + qs({ ...base, from: addDays(t0, 1).toISOString(), to: addDays(t0, 15).toISOString(), status: 'SCHEDULED,CONFIRMED,RESCHEDULED' })),
+      ]);
+      // inclui visitas atrasadas de dias anteriores ainda não iniciadas
+      const late = await api<Ev[]>('/api/appointments' + qs({ ...base, status: 'LATE,EN_ROUTE,IN_PROGRESS', to: t0.toISOString() }));
+      data = { today: [...late, ...a], next: b };
+      cacheSet(key, data);
+      setSavedAt(null);
+    } catch (e) {
+      const c = isNetworkError(e) ? cacheGet<{ today: Ev[]; next: Ev[] }>(key) : null;
+      if (!c) { if (!isNetworkError(e)) toast('error', (e as Error).message); setToday((t) => t ?? []); return; }
+      data = c.data;
+      setSavedAt(c.at);
+    }
+    // aplica as ações feitas sem sinal que ainda estão na fila
+    const q = await listQueue(me.user.id).catch(() => []);
+    const st = new Map<string, string>();
+    for (const i of q) if (OFFLINE_STATUS[i.action]) st.set(i.appointmentId, OFFLINE_STATUS[i.action]);
+    const fix = (l: Ev[]) => l.map((e) => (st.has(e.id) ? { ...e, status: st.get(e.id)! } : e));
+    setToday(fix(data.today));
+    setNext(fix(data.next));
+  }, [me, toast]);
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 60_000);
+    window.addEventListener('offline-synced', load);
+    window.addEventListener('offline-queue-change', load);
+    return () => { clearInterval(t); window.removeEventListener('offline-synced', load); window.removeEventListener('offline-queue-change', load); };
+  }, [load]);
 
   if (!me) return <Loading />;
   if (!me.user.employeeId) return <div className="card"><EmptyState title="Seu usuário não está cadastrado como funcionário" text="Peça ao administrador para ativar o perfil de funcionário." /></div>;
@@ -49,8 +75,9 @@ export default function MinhaAgenda() {
     toast('info', 'Obtendo localização GPS...');
     const geo = await getPosition();
     try {
-      await api(`/api/appointments/${e.id}/action`, { body: { action: 'start', geo } });
-      toast('success', geo ? 'Visita iniciada com localização registrada.' : 'Visita iniciada (sem GPS).');
+      const r = await fieldAction({ userId: me!.user.id, appointmentId: e.id, action: 'start', payload: { geo }, label: `#${e.code} ${e.client.name} — Iniciar visita` });
+      if (r === 'queued') toast('info', 'Sem conexão: início salvo no aparelho. Será enviado quando o sinal voltar.');
+      else toast('success', geo ? 'Visita iniciada com localização registrada.' : 'Visita iniciada (sem GPS).');
       await load();
     } catch (err) { toast('error', (err as ClientError).message); }
     finally { setBusy(null); }
@@ -58,6 +85,8 @@ export default function MinhaAgenda() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      {savedAt && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="offline-agenda">Sem conexão: mostrando a agenda salva no aparelho em {fmt(new Date(savedAt), "dd/MM 'às' HH:mm")}.</p>}
+      <PushToggle compact />
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm first-letter:uppercase text-slate-500">{fLong(new Date())}</p>

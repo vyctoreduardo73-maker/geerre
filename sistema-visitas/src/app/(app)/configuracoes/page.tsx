@@ -7,7 +7,12 @@ import { formatPhone } from '@/lib/validators';
 import { useApp } from '@/components/app-context';
 import { Field, Loading, PageHeader, Spinner, useToast } from '@/components/ui';
 
-type S = { name: string; document: string; logo: string | null; phone: string; whatsapp: string; email: string; address: string; openTime: string; closeTime: string; workDays: number[]; defaultDuration: number; visitTypes: string[]; statusColors: Record<string, string>; reminderOffsets: number[]; notifyEmail: boolean; notifyWhatsapp: boolean };
+type S = { name: string; document: string; logo: string | null; phone: string; whatsapp: string; email: string; address: string; openTime: string; closeTime: string; workDays: number[]; defaultDuration: number; visitTypes: string[]; statusColors: Record<string, string>; reminderOffsets: number[]; notifyEmail: boolean; notifyWhatsapp: boolean; timezone: string };
+const TIMEZONES = [
+  ['America/Sao_Paulo', 'Brasília (SP, RJ, MG, PA, GO, Sul, Nordeste...)'], ['America/Manaus', 'Amazonas (Manaus)'], ['America/Cuiaba', 'Mato Grosso (Cuiabá)'],
+  ['America/Campo_Grande', 'Mato Grosso do Sul'], ['America/Porto_Velho', 'Rondônia'], ['America/Boa_Vista', 'Roraima'], ['America/Rio_Branco', 'Acre'],
+  ['America/Noronha', 'Fernando de Noronha'], ['America/Belem', 'Pará (Belém)'], ['America/Fortaleza', 'Fortaleza'], ['America/Recife', 'Recife'], ['America/Bahia', 'Bahia'],
+];
 const REMINDER_PRESETS = [{ v: 1440, l: '24 horas antes' }, { v: 120, l: '2 horas antes' }, { v: 60, l: '1 hora antes' }, { v: 30, l: '30 minutos antes' }, { v: 15, l: '15 minutos antes' }];
 
 export default function Configuracoes() {
@@ -74,6 +79,12 @@ export default function Configuracoes() {
           <Field label="Abre às"><input type="time" className="input" value={s.openTime} onChange={(e) => set('openTime', e.target.value)} /></Field>
           <Field label="Fecha às"><input type="time" className="input" value={s.closeTime} onChange={(e) => set('closeTime', e.target.value)} /></Field>
           <Field label="Duração padrão da visita (min)" error={err.defaultDuration}><input type="number" min={10} step={5} className="input" value={s.defaultDuration} onChange={(e) => set('defaultDuration', Number(e.target.value))} /></Field>
+          <Field label="Fuso horário da empresa" error={err.timezone} className="sm:col-span-3" hint="Usado nos lembretes, e-mails, WhatsApp e notificações. As telas mostram o horário do aparelho de cada usuário.">
+            <select className="input" value={s.timezone} onChange={(e) => set('timezone', e.target.value)}>
+              {TIMEZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {!TIMEZONES.some(([v]) => v === s.timezone) && <option value={s.timezone}>{s.timezone}</option>}
+            </select>
+          </Field>
         </div>
         <p className="label mt-4">Dias de atendimento</p>
         <div className="flex flex-wrap gap-2">
