@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // No Netlify o adaptador oficial cuida do empacotamento; nos demais (Docker/Node) usa o modo standalone
-  output: process.env.NETLIFY || process.env.OPEN_NEXT ? undefined : 'standalone',
+  output: process.env.NETLIFY || process.env.OPEN_NEXT || process.env.VERCEL ? undefined : 'standalone',
   poweredByHeader: false,
   serverExternalPackages: ['web-push', '@prisma/client', '.prisma/client', 'bcryptjs', 'nodemailer', 'exceljs', 'pg'],
   experimental: { serverActions: { bodySizeLimit: '12mb' } },
