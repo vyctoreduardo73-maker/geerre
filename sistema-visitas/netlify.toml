@@ -1,0 +1,20 @@
+# Publicação no Netlify (Next.js + PostgreSQL).
+# Banco: o Netlify Database é criado automaticamente (pacote @netlify/database) e as tabelas vêm de
+# netlify/database/migrations. Para usar outro PostgreSQL, defina DATABASE_URL.
+# Variáveis obrigatórias no painel do Netlify: AUTH_SECRET, CRON_SECRET, APP_URL.
+# SEED_ON_BUILD=true roda o seed do Prisma no build (somente com DATABASE_URL externo).
+[build]
+  command = "npx prisma generate && if [ \"$SEED_ON_BUILD\" = \"true\" ]; then npm run db:seed; fi && npx next build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# O motor do Prisma precisa ir junto com as funções do servidor
+[functions]
+  included_files = ["node_modules/.prisma/client/**", "prisma/schema.prisma"]
+
+# Adaptador oficial do Next.js no Netlify (rotas, API e páginas dinâmicas)
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

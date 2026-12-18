@@ -1,0 +1,67 @@
+{
+  "name": "sistema-visitas",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "TZ=${APP_TIMEZONE:-America/Sao_Paulo} tsx prisma/seed.ts",
+    "db:backup": "bash scripts/backup.sh",
+    "test:api": "node tests/api.test.mjs",
+    "test:ui": "node tests/ui.test.mjs",
+    "start:standalone": "node .next/standalone/server.js",
+    "cf:build": "OPEN_NEXT=1 opennextjs-cloudflare build",
+    "cf:deploy": "OPEN_NEXT=1 opennextjs-cloudflare build && wrangler deploy",
+    "cf:preview": "OPEN_NEXT=1 opennextjs-cloudflare build && wrangler dev"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.4",
+    "@prisma/adapter-pg": "^6.19.3",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "exceljs": "^4.4.0",
+    "jose": "^6.3.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "lucide-react": "^1.94.0",
+    "next": "^15.5.31",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^7.0.0",
+    "@netlify/plugin-nextjs": "^5.16.12",
+    "@opennextjs/cloudflare": "^1.21.1",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "prisma": "^6.19.3",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

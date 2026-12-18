@@ -1,0 +1,319 @@
+// Banco de dados do Sistema de Agendamento e Controle de Visitas
+// Todas as tabelas de negócio possuem companyId: os dados ficam separados por empresa.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum VisitStatus {
+  SCHEDULED // Agendada
+  CONFIRMED // Confirmada
+  EN_ROUTE // Em deslocamento
+  IN_PROGRESS // Em andamento
+  COMPLETED // Concluída
+  NOT_DONE // Não realizada
+  RESCHEDULED // Reagendada
+  CANCELED // Cancelada
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+// Empresa (tenant) + configurações
+model Company {
+  id                String   @id @default(cuid())
+  name              String
+  document          String?
+  logo              String? // data URL (imagem pequena)
+  phone             String?
+  whatsapp          String?
+  email             String?
+  address           String?
+  openTime          String   @default("08:00")
+  closeTime         String   @default("18:00")
+  workDays          Int[]    @default([1, 2, 3, 4, 5]) // 0=domingo ... 6=sábado
+  defaultDuration   Int      @default(60) // minutos
+  visitTypes        String[] @default(["Visita comercial", "Visita técnica", "Manutenção", "Instalação", "Retorno", "Vistoria", "Outros"])
+  statusColors      Json     @default("{\"SCHEDULED\":\"#2563eb\",\"IN_PROGRESS\":\"#eab308\",\"COMPLETED\":\"#16a34a\",\"CANCELED\":\"#dc2626\",\"LATE\":\"#f97316\"}")
+  reminderOffsets   Int[]    @default([1440, 120, 30]) // minutos antes da visita
+  notifyEmail       Boolean  @default(false)
+  notifyWhatsapp    Boolean  @default(false)
+  timezone          String   @default("America/Sao_Paulo")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  users         User[]
+  employees     Employee[]
+  clients       Client[]
+  appointments  Appointment[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+// Usuários (login)
+model User {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(EMPLOYEE)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  tokenVersion Int       @default(0) // incrementado para invalidar sessões
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  employee      Employee?
+  notifications Notification[]
+  history       VisitHistory[]
+  attachments   Attachment[]
+  auditLogs     AuditLog[]
+  createdAppointments Appointment[] @relation("AppointmentCreatedBy")
+  resetTokens       PasswordResetToken[]
+  pushSubscriptions PushSubscription[]
+
+  @@index([companyId])
+}
+
+// Tokens de redefinição de senha (guardados como hash SHA-256, uso único)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Inscrições de notificação push (um registro por aparelho/navegador)
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Funcionários (quem realiza as visitas). Pode ou não estar ligado a um usuário.
+model Employee {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  phone     String?
+  position  String?
+  color     String   @default("#3467f6")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  appointments Appointment[]
+
+  @@index([companyId])
+}
+
+// Clientes
+model Client {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name             String
+  document         String?
+  contactName      String?
+  phone            String?
+  whatsapp         String?
+  email            String?
+  zipCode          String?
+  state            String?
+  city             String?
+  district         String?
+  street           String?
+  number           String?
+  complement       String?
+  reference        String?
+  notes            String?
+  latitude         Float?
+  longitude        Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  appointments Appointment[]
+
+  @@index([companyId, name])
+  @@index([companyId, document])
+}
+
+// Agendamentos
+model Appointment {
+  id            String      @id @default(cuid())
+  code          Int         @default(autoincrement())
+  companyId     String
+  company       Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  clientId      String
+  client        Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  employeeId    String
+  employee      Employee    @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdById   String?
+  createdBy     User?       @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  startAt       DateTime
+  endAt         DateTime
+  type          String
+  address       String
+  subject       String
+  description   String?
+  priority      Priority    @default(NORMAL)
+  notes         String?
+  status        VisitStatus @default(SCHEDULED)
+  rescheduleRequestedAt DateTime?
+  rescheduleReason      String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  execution     Visit?
+  history       VisitHistory[]
+  attachments   Attachment[]
+  notifications Notification[]
+  reminders     ReminderLog[]
+
+  @@index([companyId, startAt])
+  @@index([employeeId, startAt])
+  @@index([clientId])
+}
+
+// Execução das visitas (registro de campo)
+model Visit {
+  id              String      @id @default(cuid())
+  appointmentId   String      @unique
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  confirmedAt     DateTime?
+  departedAt      DateTime?
+  startedAt       DateTime?
+  startedByName   String?
+  startLatitude   Float?
+  startLongitude  Float?
+  startAccuracy   Float?
+  finishedAt      DateTime?
+  finishLatitude  Float?
+  finishLongitude Float?
+  report          String?
+  observations    String?
+  result          String? // SUCCESS | PARTIAL | FAILED
+  needsReturn     Boolean     @default(false)
+  returnNotes     String?
+  notDoneReason   String?
+  offlineSynced   Boolean     @default(false) // alguma etapa foi registrada sem internet e sincronizada depois
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+// Histórico permanente de cada visita
+model VisitHistory {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName      String
+  action        String
+  fromStatus    VisitStatus?
+  toStatus      VisitStatus?
+  details       Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([appointmentId, createdAt])
+}
+
+// Anexos (fotos e documentos) — guardados no próprio banco
+model Attachment {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  uploadedById  String?
+  uploadedBy    User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  fileName      String
+  mimeType      String
+  size          Int
+  data          Bytes
+  stage         String      @default("SCHEDULING") // SCHEDULING | EXECUTION
+  createdAt     DateTime    @default(now())
+
+  @@index([appointmentId])
+}
+
+// Notificações
+model Notification {
+  id            String       @id @default(cuid())
+  companyId     String
+  company       Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointmentId String?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  type          String // NEW | UPDATED | CANCELED | REMINDER | LATE | COMPLETED | RESCHEDULE_REQUEST | ...
+  title         String
+  message       String
+  readAt        DateTime?
+  emailStatus   String? // SENT | FAILED | SKIPPED
+  whatsappStatus String?
+  createdAt     DateTime     @default(now())
+
+  @@index([userId, readAt])
+}
+
+// Controle para não repetir lembretes automáticos
+model ReminderLog {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  kind          String // REMINDER_<minutos> | LATE
+  createdAt     DateTime    @default(now())
+
+  @@unique([appointmentId, kind])
+}
+
+// Auditoria geral (login, cadastros, configurações...)
+model AuditLog {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName  String?
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}

@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+*.tsbuildinfo
+next-env.d.ts
+backups/
+tests/screens/
+rclone/
+.netlify
+.dev.vars
+.open-next
+.wrangler
